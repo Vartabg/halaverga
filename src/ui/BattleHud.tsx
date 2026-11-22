@@ -9,30 +9,34 @@ import { pause, resume } from './useInput';
 import Modal from './Modal';
 import CombatTarget from './CombatTarget';
 import EliteHud from './EliteHud';
-import { COMMAND, requestCommand } from '@/game/commands';
-import { unlockBlasterAudio } from './audioUnlock';
-import { useKeysPref } from './controls/keysPref';
 import styles from './BattleHud.module.css';
 
-const CUES: Record<Cue, string> = { '': '', far: 'Too far · fly closer', notDown: 'Strike it down before you bind it', notBound: 'This demon is already being cast down', noTarget: '', guarded: 'Warden guarded · defend, then strike the opening' };
-/** The next move for the demon last engaged, by its state: touch wording, then keyboard/mouse wording. */
+const CUES: Record<Cue, string> = { '': '', far: 'Too far · fly closer', notDown: 'Strike it down before you bind it', notBound: 'This Watcher is already being cast down', noTarget: '', guarded: 'Warden guarded · defend, then strike the opening' };
 const NEXT: Record<number, [string, string]> = {
-  [-1]: ['Tap a demon · three cuts cast it down', 'Face the host · click to strike'],
-  [MODE.free]: ['Tap a demon · three cuts cast it down', 'Face the host · click to strike'],
-  [MODE.staggered]: ['Tap it again · next cut', 'Click again · next cut'],
-  [MODE.down]: ['Circle it · bind it in chains', 'Click · bind it in chains'],
-  [MODE.bound]: ['Tap the next demon · keep moving', 'Click again · chain to the next demon'],
-  [MODE.cast]: ['Tap the next demon · keep moving', 'Click again · chain to the next demon'],
+  [-1]: ['Aim and press Strike · three cuts cast it down', 'Face a Watcher · Left-click or F to strike'],
+  [MODE.free]: ['Aim and press Strike · three cuts cast it down', 'Face a Watcher · Left-click or F to strike'],
+  [MODE.staggered]: ['Strike again · next cut', 'Click or F again · next cut'],
+  [MODE.down]: ['Strike again · bind it in chains', 'Click or F · bind it in chains'],
+  [MODE.bound]: ['Turn to the next Watcher · keep moving', 'Click or F · chain to the next Watcher'],
+  [MODE.cast]: ['Turn to the next Watcher · keep moving', 'Click or F · chain to the next Watcher'],
 };
 const nextStep = () => { const i = banish.last; return i >= 0 && runtime.shooter.targets[i]?.alive ? banish.mode[i] : -1; };
-const sample = () => ({ ward: battle.ward, kills: battle.banished, status: battle.status, hurt: battle.hurt > 0, charging: battle.charging >= 0,
-  combo: banish.combo, next: nextStep(), teaching: battle.clock < 5, rebuke: banish.clock - banish.rebukeT < REBUKE_LINE, fx: banish.fxSerial, modes: banish.mode.join(''), counter: counterState.attacker >= 0, slow: Math.min(1, Math.round((1 - counterState.scale) * 6.25) / 5), counters: counterState.serial, cue: (banish.clock - banish.cueT < 1.4 ? banish.cue : '') as Cue });
+const sample = () => ({
+  ward: battle.ward, kills: battle.banished, status: battle.status, hurt: battle.hurt > 0, charging: battle.charging >= 0,
+  combo: banish.combo, next: nextStep(), teaching: battle.clock < 5, rebuke: banish.clock - banish.rebukeT < REBUKE_LINE,
+  fx: banish.fxSerial, modes: banish.mode.join(''), counter: counterState.attacker >= 0,
+  slow: Math.min(1, Math.round((1 - counterState.scale) * 6.25) / 5), counters: counterState.serial,
+  cue: (banish.clock - banish.cueT < 1.4 ? banish.cue : '') as Cue,
+});
+
 export default function BattleHud() {
   const [readout, setReadout] = useState(sample), paused = useGame(s => s.paused);
-  const [styleDigits] = useKeysPref();
   useEffect(() => {
-    const tick = () => { const s = sample(); setReadout(old => Object.keys(s).every(k => s[k as keyof typeof s] === old[k as keyof typeof s]) ? old : s);
-      if (s.status === 'fallen' && !useGame.getState().paused) pause(); };
+    const tick = () => {
+      const s = sample();
+      setReadout(old => Object.keys(s).every(k => s[k as keyof typeof s] === old[k as keyof typeof s]) ? old : s);
+      if (s.status === 'fallen' && !useGame.getState().paused) pause();
+    };
     const id = setInterval(tick, 100); return () => clearInterval(id);
   }, []);
   const retry = () => { resetBattle(runtime.shooter.stats.kills); banish.resetRequested = true; runtime.reset = true; setReadout(sample()); resume(); };
@@ -43,8 +47,6 @@ export default function BattleHud() {
   if (paused) return null;
   return <>
     <CombatTarget /><EliteHud />
-    {readout.status === 'battle' && <button className={styles.attack} aria-label="Strike next demon" onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()}
-      onClick={e => { e.stopPropagation(); unlockBlasterAudio(); requestCommand(runtime.shooter, COMMAND.context); }}>{readout.combo > 0 ? 'Chain' : 'Strike'}</button>}
     <aside className={styles.mission} data-testid="battle-hud" data-combo={readout.combo} data-ward={readout.ward} data-banished={readout.kills} data-status={readout.status} data-banish-fx={readout.fx} data-modes={readout.modes} data-armor={banish.armor.join('')} data-counters={readout.counters} aria-label="Battle objective">
       <span className={styles.chapter}>{readout.combo > 1 ? `${readout.combo} STRIKE CHAIN` : 'MOUNT HERMON / THE GORGE'}</span>
       <strong>{readout.status === 'victory' ? 'The host is cast down' : 'Cast down the Watchers’ host'}</strong>
@@ -54,16 +56,16 @@ export default function BattleHud() {
       </div>
     </aside>
     {readout.slow > 0 && <div className={styles.slow} style={{ opacity: readout.slow }} aria-hidden="true" />}
-    {readout.counter && <p className={styles.counter} role="status" data-testid="counter-prompt"><span className={styles.coarse}>Tap · counter!</span><span className={styles.fine}>Click · counter!</span></p>}
+    {readout.counter && <p className={styles.counter} role="status" data-testid="counter-prompt"><span className={styles.coarse}>Strike · counter!</span><span className={styles.fine}>Click or F · counter!</span></p>}
     {readout.charging && !readout.counter && <p className={styles.warning} role="status">Fiery dart · raise the shield or keep moving</p>}
     {readout.rebuke && <p className={styles.rebuke} role="status">“May the Lord rebuke you!” <cite>Jude 9</cite></p>}
     {CUES[readout.cue] && <p className={styles.cue} role="status">{CUES[readout.cue]}</p>}
     {readout.status === 'battle' && readout.teaching && readout.combo === 0 && readout.kills === 0 && readout.fx === 0 && NEXT[readout.next]?.[0] && <p className={styles.next} role="status" data-testid="next-move">
       <span className={styles.coarse}>{NEXT[readout.next][0]}</span><span className={styles.fine}>{NEXT[readout.next][1]}</span></p>}
     {readout.status === 'battle' && readout.fx === 0 && <p className={styles.legend} aria-label="Combat strokes">
-      <span className={styles.coarse}>Tap a demon: strike · Chain: next demon · hold a 2nd finger: shield</span>
-      <span className={styles.fine}>Click or C: strike / chain{!styleDigits && ' · 1: rebuke'} · hold V: shield</span></p>}
+      <span className={styles.coarse}>Strike: cut/chain · hold Guard: shield</span>
+      <span className={styles.fine}>Left-click or F: strike / chain · 1: rebuke · Right-click or V: guard</span></p>}
     {readout.hurt && <div className={styles.hurt} aria-hidden="true" />}
-    <div className="sr-only" aria-live="polite">{readout.status === 'victory' ? 'Victory. The host is cast down.' : `Protective ward ${readout.ward} of three. ${readout.kills} demons cast down.`}</div>
+    <div className="sr-only" aria-live="polite">{readout.status === 'victory' ? 'Victory. The host is cast down.' : `Protective ward ${readout.ward} of three. ${readout.kills} Watchers cast down.`}</div>
   </>;
 }

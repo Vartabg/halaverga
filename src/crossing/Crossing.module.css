@@ -69,6 +69,29 @@
   color: #271f1d;
   font-weight: 650;
 }
+.secondaryBtn {
+  padding: .68rem 1.15rem;
+  border: 1px solid #c4bab0;
+  border-radius: 3px;
+  background: #251f28ed;
+  color: #fff8e8;
+  font-weight: 550;
+}
+.touchLift {
+  display: none;
+  position: absolute;
+  right: max(1.1rem, calc(env(safe-area-inset-right) + .5rem));
+  bottom: max(5.6rem, calc(env(safe-area-inset-bottom) + 5rem));
+  gap: .45rem;
+}
+.touchLift button {
+  padding: .45rem .8rem;
+  border: 1px solid #c4bab0;
+  border-radius: 4px;
+  background: #251f28ed;
+  color: #fff8e8;
+  font-size: .86rem;
+}
 .pause, .strike {
   position: absolute;
   right: max(1.1rem, calc(env(safe-area-inset-right) + .5rem));
@@ -94,6 +117,7 @@
 @media (pointer: coarse) {
   .thumbControls { display: inline; }
   .keyControls { display: none; }
+  .touchLift { display: flex; }
 }
 @media (max-height: 475px) {
   .panel { padding: .65rem 1rem; bottom: max(10px, env(safe-area-inset-bottom)); }

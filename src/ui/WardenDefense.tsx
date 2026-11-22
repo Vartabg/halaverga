@@ -9,7 +9,7 @@ export default function WardenDefense({ move, turn }: { move: number; turn: numb
   const release = () => {
     const o = owned.current;
     if (o.shield) runtime.shooter.input.shield &= ~SHIELD.button;
-    if (o.axis && runtime.tap[o.axis] === o.value) runtime.tap[o.axis] = 0;
+    if (o.axis && runtime.stick[o.axis] === o.value) runtime.stick[o.axis] = 0;
     o.axis = ''; o.value = 0; o.shield = false;
   };
   useEffect(() => {
@@ -18,7 +18,7 @@ export default function WardenDefense({ move, turn }: { move: number; turn: numb
   }, [move, turn]);
   const engage = (axis: '' | 'forward' | 'strafe', value: number) => {
     release(); Object.assign(owned.current, { axis, value, shield: !axis, epoch: runtime.touchEpoch });
-    if (axis) runtime.tap[axis] = value; else runtime.shooter.input.shield |= SHIELD.button;
+    if (axis) runtime.stick[axis] = value; else runtime.shooter.input.shield |= SHIELD.button;
   };
   const input = (axis: '' | 'forward' | 'strafe', value = 0) => ({
     onPointerDown: (e: PointerEvent<HTMLButtonElement>) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); engage(axis, value); },

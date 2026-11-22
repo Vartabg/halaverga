@@ -9,13 +9,14 @@ export function crossingCamera() {
   const eye = new Vector3(), aim = new Vector3(), gaze = new Vector3();
   const previousEye = new Vector3(), previousGaze = new Vector3(), first = new Vector3(), second = new Vector3();
   let previous: Phase | null = null, previousFov = 57;
+
   return (camera: PerspectiveCamera, flight: Crossing, width: number, height: number, reduced: boolean, surface: WalkSurface) => {
-    const { phase, player: p, velocity: v } = flight;
+    const { phase, player: p, yaw, pitch } = flight;
     const narrow = clamp01((1.15 - width / height) / .7);
     const ending = phase === 'safe' || phase === 'late';
-    let fov = 55 + narrow * 27, filmOffset = 0;
+    let fov = 58 + narrow * 24, filmOffset = 0;
+
     if (phase === 'ready') {
-      // Look in the same direction as the launch. The sheltered hollow and bare shoulder show before the pilot commits.
       eye.set(-9 + narrow * 7, 45 + narrow * 5, 193 + narrow * 29);
       aim.set(-1 + narrow, 29 - narrow * 3, 48 + narrow * 18);
       fov = 51 + narrow * 24;
@@ -36,21 +37,26 @@ export function crossingCamera() {
       fov = MathUtils.lerp(previousFov, 53 + narrow * 11, blend);
       if (phase === 'safe') frameCampReply(eye, aim, flight.after, narrow);
       eye.y = Math.max(eye.y, surface(eye.x, eye.z) + 1.35);
-      // Keep the stone lip out of the shot as the people walk up either bank.
       if (blend === 1) for (let i = 1; i <= 5; i++) {
         const t = i / 6, x = MathUtils.lerp(eye.x, aim.x, t), z = MathUtils.lerp(eye.z, aim.z, t);
         eye.y = Math.max(eye.y, (surface(x, z) + .15 - aim.y * t) / (1 - t));
       }
-      // Leave the answering fire and the people in open space beside the outcome panel.
       filmOffset = -.29 * (1 - narrow) * blend * camera.getFilmWidth() * width / height * Math.tan(fov * Math.PI / 360);
     } else {
-      // The shoulder faces up the gorge. Only the pilot's steering contributes to look-ahead.
-      const shoulder = .65 + narrow * .25, boom = 6.35 + narrow * 4.35;
-      eye.set(p.x + shoulder, p.y + 3.25 + narrow * 1.55, p.z + boom);
-      eye.y = Math.max(eye.y, passGroundAt(eye.x, eye.z) + 1.1);
-      aim.set(p.x - 3.1 * narrow + MathUtils.clamp(v.x * .21, -2.4, 2.4),
-        p.y - 2.1 + MathUtils.clamp(v.y * .055, -.55, .55), p.z - 14);
+      // Orbit smoothly behind the pilot's real 360° yaw and pitch.
+      const boom = 6.1 + narrow * 3.9, shoulder = .7 + narrow * .25;
+      const cp = Math.cos(pitch), sp = Math.sin(pitch), sy = Math.sin(yaw), cy = Math.cos(yaw);
+      const fx = -sy * cp, fy = sp, fz = -cy * cp;
+      const rx = cy, rz = -sy;
+      eye.set(
+        p.x - fx * boom + rx * shoulder,
+        p.y - fy * boom + 1.45 + narrow * .8,
+        p.z - fz * boom + rz * shoulder,
+      );
+      eye.y = Math.max(eye.y, passGroundAt(eye.x, eye.z) + 1.15);
+      aim.set(p.x + fx * 18, p.y + .75 + fy * 18, p.z + fz * 18);
     }
+
     if (camera.fov !== fov || camera.filmOffset !== filmOffset) {
       camera.fov = fov; camera.filmOffset = filmOffset; camera.updateProjectionMatrix();
     }

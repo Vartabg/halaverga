@@ -85,7 +85,8 @@ it.each([30, 120])('adds ground-relative lift over the scoured beds at %i Hz', h
   expect(shoulderLift(24, 36, 69)).toBeGreaterThan(1);
   expect(shoulderLift(-26, 36, 69)).toBe(0);
   expect(shoulderLift(24, 100, 69)).toBe(0);
-  for (const s of [rising, sheltered]) for (let i = 0; i < hz; i++) stepCrossing(s, { horizontal: 0, vertical: 0, strike: false }, 1 / hz);
+  const idle = { forward: 0, strafe: 0, vertical: 0, yawDelta: 0, pitchDelta: 0, yawRate: 0, pitchRate: 0, boost: false, strike: false };
+  for (const s of [rising, sheltered]) for (let i = 0; i < hz; i++) stepCrossing(s, { ...idle }, 1 / hz);
   expect(sheltered.player.y).toBeCloseTo(36, 6);
   expect(rising.player.y - sheltered.player.y).toBeGreaterThan(1.4);
   expect(rising.player.y - sheltered.player.y).toBeLessThan(2.5);

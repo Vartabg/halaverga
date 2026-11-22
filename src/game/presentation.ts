@@ -1,7 +1,8 @@
 import type { Object3D } from 'three';
 import type { Vec } from './motion';
 import type { ShooterState } from './combat';
-import { FACING_AIM, FACING_PATH } from './gesture/tuningCore';
+const FACING_PATH = { yaw: 0.6, pitchUp: 0.7, pitchDown: 0.9 } as const;
+const FACING_AIM = { yaw: 0.9, pitchUp: 0.6, pitchDown: 0.5 } as const;
 // Telemetry reads this on the landing page, so vectors stay plain objects and three.js is imported for types only.
 export const presentation = {
   anchor: null as Object3D | null, position: { x: 0, y: 0, z: 0 },

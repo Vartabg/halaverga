@@ -11,7 +11,7 @@ export const GUIDE_LOADING = 'Opening field guide…', GUIDE_FAILED = 'The field
 type GuideProps = { onClose: () => void };
 const loadGuide = () => import('./FieldGuide');
 export function useFieldGuide(hydrated: boolean) {
-  const journal = useGame(s => s.journal), paused = useGame(s => s.paused), panel = useGame(s => s.panel), voteOpen = useGame(s => s.voteOpen);
+  const journal = useGame(s => s.journal), paused = useGame(s => s.paused), panel = useGame(s => s.panel);
   const [Guide, setGuide] = useState<ComponentType<GuideProps> | null>(null), [failed, setFailed] = useState(false);
   useEffect(() => { if (hydrated) void loadGuide().then(m => setGuide(() => m.default)).catch(() => {}); }, [hydrated]);
   useEffect(() => {
@@ -21,7 +21,7 @@ export function useFieldGuide(hydrated: boolean) {
     loadGuide().then(m => { setGuide(() => m.default); setFailed(false); }, () => { if (live) { useGame.setState({ journal: false }); setFailed(true); } });
     return () => { live = false; };
   }, [journal, Guide]);
-  useEffect(() => { if (journal && !Guide && (panel || voteOpen)) useGame.setState({ journal: false }); }, [journal, Guide, panel, voteOpen]);
+  useEffect(() => { if (journal && !Guide && panel) useGame.setState({ journal: false }); }, [journal, Guide, panel]);
   // A failure note belongs to the pause it happened in: playing again clears it.
   useEffect(() => { if (!paused) setFailed(false); }, [paused]);
   const fail = () => { useGame.setState({ journal: false }); setFailed(true); };

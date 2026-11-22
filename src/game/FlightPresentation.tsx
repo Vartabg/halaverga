@@ -3,12 +3,10 @@ import { useFrame } from '@react-three/fiber';
 import { Vector3 } from 'three';
 import { setVec } from './motion';
 import { runtime } from './runtime';
-import { presentation as pose, advanceFlightPose, aimDemand, CHASE_HEAD, FACING, type PoseInput } from './presentation';
+import { presentation as pose, advanceFlightPose, aimDemand, FACING, type PoseInput } from './presentation';
 import { useGame } from './store';
 import { touchMode } from './pointerMode';
-import { gesture } from './gesture/bus';
-import { aimFacing, labFacing } from './gesture/aimFacing';
-const rendered = new Vector3(), head = { x: 0, y: 0, z: 0 }, facing = { yaw: 0, pitch: 0 };
+const rendered = new Vector3();
 const FACING_REST = { yaw: FACING.yaw, up: FACING.pitchUp, down: FACING.pitchDown };
 export default function FlightPresentation() {
   const wasPaused = useRef(true);
@@ -22,7 +20,6 @@ export default function FlightPresentation() {
       Object.assign(pose.bound, FACING_REST);
     }
     if (pose.alignAfterReset) {
-      // Do not interpolate across a checkpoint teleport while Rapier replaces its previous step.
       if (rendered.distanceTo(runtime.position) > .1) rendered.copy(runtime.position);
       else pose.alignAfterReset = false;
     }
@@ -37,16 +34,10 @@ export default function FlightPresentation() {
     target.yaw = runtime.yaw; target.pitch = runtime.pitch; target.speed = runtime.speed;
     target.flying = state.flying; target.reduced = state.reduced;
     const aim = runtime.shooter.aim;
-    // This frame's fire input counts, so the torso squares up on the press frame (the shooter step runs after this, at -25).
     target.aim = state.shooter ? aimDemand(runtime.shooter) : 0;
-    // Twin-stick touch: the right thumb aims all the time, so the view settles at the fast combat rate.
-    target.combat = state.shooter && aim.combat || touchMode() && state.touchScheme === 'twin';
-    // Gesture Lab: the facing bounds (path or aimed burst), the aimed shot's offset from the view, and the body roll.
-    const lab = gesture.scheme !== 'off';
-    target.facing = labFacing(); target.spin = lab ? gesture.spin : 0;
-    head.x = rendered.x; head.y = rendered.y + CHASE_HEAD; head.z = rendered.z;
-    aimFacing(runtime.shooter, head, runtime.yaw, runtime.pitch, facing);
-    target.aimYaw = facing.yaw; target.aimPitch = facing.pitch;
+    target.combat = state.shooter && aim.combat || touchMode();
+    target.facing = 0; target.spin = 0;
+    target.aimYaw = 0; target.aimPitch = 0;
     advanceFlightPose(pose, target, dt);
   }, -30);
   return null;

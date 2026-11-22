@@ -71,11 +71,14 @@ function Pilot({ asset, flight, reduced, paused }: { asset: GLTF; flight: Crossi
     const dt = paused ? 0 : Math.min(.08, delta), k = 1 - Math.exp(-dt * 9);
     const striking = phase === 'strike', cutting = striking || phase === 'safe' && flight.after < .48;
     const reaching = striking || phase === 'safe' && flight.after < .11;
-    const yaw = reaching ? Math.atan2(p.x - w.x, p.z - w.z) : Math.atan2(-v.x, Math.max(3, -v.z));
+    const speed = Math.hypot(v.x, v.z);
+    const yaw = reaching ? Math.atan2(p.x - w.x, p.z - w.z) : flight.yaw;
     a.yaw += Math.atan2(Math.sin(yaw - a.yaw), Math.cos(yaw - a.yaw)) * (reaching ? 1 - Math.exp(-31 * dt) : k);
-    const roll = reduced ? 0 : -.45 * Math.max(-1, Math.min(1, v.x / 13));
+    const localRight = v.x * Math.cos(a.yaw) - v.z * Math.sin(a.yaw);
+    const roll = reduced ? 0 : -.45 * Math.max(-1, Math.min(1, localRight / 13));
     a.bank += (roll - a.bank) * k;
-    const lean = -.91 + Math.max(-.28, Math.min(.30, v.y * .024)) + (cutting ? .49 : 0);
+    const forwardMix = Math.min(1, Math.max(0, (speed - 2) / 14));
+    const lean = -forwardMix * .91 + Math.max(-.25, Math.min(.28, v.y * .022)) * forwardMix + (cutting ? .49 * forwardMix : 0);
     a.rig.root.position.copy(p); a.rig.root.rotation.set(lean, a.yaw, a.bank, 'YXZ');
     sampleClip(FLIGHT.cruise, reduced ? 0 : t, a.pose);
     a.rig.joints.forEach((bone, i) => bone.quaternion.fromArray(a.pose, i * 4));

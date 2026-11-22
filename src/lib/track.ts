@@ -2,7 +2,7 @@
 // Vercel Web Analytics event: no payload, no identifier, nothing the visitor picked. It does nothing on the server or in tests, when the
 // browser sends Do Not Track or Global Privacy Control, or when the vendor script's queue function is not on the page (not a Vercel
 // build, blocked, or failed to load), and it never throws. trackBoot.ts puts the script on the game page under the same opt-out.
-export const STAGES = ['begin', 'scene_ready', 'second_way_20s', 'vote_card_shown', 'vote_sent'] as const;
+export const STAGES = ['begin', 'scene_ready'] as const;
 export type Stage = (typeof STAGES)[number];
 type Page = Window & { va?: (command: 'event', event: { name: Stage }) => void; doNotTrack?: string };
 type Browser = Navigator & { msDoNotTrack?: string; globalPrivacyControl?: boolean };

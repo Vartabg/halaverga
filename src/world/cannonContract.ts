@@ -6,7 +6,6 @@
 import type { Object3D } from 'three';
 export type V3 = { x: number; y: number; z: number };
 export type RGB = { r: number; g: number; b: number };
-export const CANNON_URL = '/models/arm-cannon.glb';
 export const FOREARM = 7, HAND = 16;
 /** Point on the barrel axis nearest the forearm_r head. */
 export const AXIS_ORIGIN: Readonly<V3> = { x: -.0246, y: -.0057, z: .0103 };

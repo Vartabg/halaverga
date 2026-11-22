@@ -22,11 +22,10 @@ const ios = () => /iPhone|iPad/.test(navigator.userAgent) || (navigator.maxTouch
 // never nudges, as before the blaster: its players learn that sound starts off from the Field guide and Flight settings (both on the pause card).
 let mutedNudged = false, silentNudged = false;
 function nudge() {
-  const { muted, coach, desktopMode, trackpadSteering } = useGame.getState();
-  if (coach !== null || (!touchMode() && desktopMode === 'trackpad' && trackpadSteering === 'free')) return;
-  if (muted && !mutedNudged) { mutedNudged = true; useGame.setState({ message: 'Blaster sound is off · Pause, then Flight settings' }); }
-  else if (!muted && !silentNudged && ios() && !('audioSession' in navigator)) {
-    silentNudged = true; useGame.setState({ message: 'No blaster sound? Check the silent switch.' });
+  const { muted } = useGame.getState();
+  if (muted && !mutedNudged) { mutedNudged = true; useGame.setState({ message: 'Sound is off · Pause, then Flight settings' }); }
+  else if (!muted && !silentNudged && touchMode() && ios() && !('audioSession' in navigator)) {
+    silentNudged = true; useGame.setState({ message: 'No sound? Check the silent switch.' });
   }
 }
 const isMarker = (k: ShotEvent['kind']): k is MarkerKind => k === 'hit' || k === 'weak' || k === 'kill' || k === 'blocked';

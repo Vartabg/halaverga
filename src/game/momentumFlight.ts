@@ -7,8 +7,8 @@ import { advanceVelocity, flightTarget, moving, type Intent, type Vec } from './
  * use, so fast flight goes round in a wide arc but still pulls out of a dive. turnCost: speed lost (m/s2) per m/s2 of sideways
  * turn. flare + flareAir x speed^2, brake + brakeAir x speed^2: the stop (m/s2) on release and on Brake: spread wings, a floor
  * plus the air on them. */
-export const FLIGHT = { cruise: 22, boost: 34, gravity: 26, thrust: 30, turnRate: 2.8, turnG: 36, pullG: 100, turnCost: .3,
-  drag: .016, quadratic: .0006, maxGlide: 72, overspeedDrag: .9, flare: 12, flareAir: .015, brake: 26, brakeAir: .02 } as const;
+export const FLIGHT = { cruise: 22, boost: 36, gravity: 26, thrust: 34, turnRate: 4.5, turnG: 85, pullG: 110, turnCost: .12,
+  drag: .016, quadratic: .0006, maxGlide: 72, overspeedDrag: .9, flare: 14, flareAir: .015, brake: 28, brakeAir: .02 } as const;
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const turned: Vec = { x: 0, y: 0, z: 0 }, flat: Vec = { x: 0, y: 0, z: 0 };

@@ -26,9 +26,11 @@ describe('energy flight', () => {
   it('carves a broad turn round a wide arc, paying for it in speed, and never snaps a reversal', () => {
     const start = { x: 0, y: 0, z: -48 }, next = momentumVelocity(start, thrust, Math.PI / 2, 0, true, true, 1 / 60);
     expect(speed(next)).toBeGreaterThan(47); expect(next.z).toBeLessThan(-47); expect(next.x).toBeLessThan(0);
-    // At 48 m/s a quarter turn asked for at once is still under way after .8 s (it used to be done), and it has cost speed.
+    // Responsive turning carves smoothly (never snapping in one frame), still banking mid-arc at .3 s and completing cleanly by .8 s.
+    const mid = fly(start, 0, .3, 60, Math.PI / 2), midRound = Math.atan2(-mid.v.x, -mid.v.z);
+    expect(midRound).toBeGreaterThan(.35); expect(midRound).toBeLessThan(1.3);
     const turn = fly(start, 0, .8, 60, Math.PI / 2), round = Math.atan2(-turn.v.x, -turn.v.z);
-    expect(round).toBeGreaterThan(.5); expect(round).toBeLessThan(1); expect(speed(turn.v)).toBeLessThan(44); expect(speed(turn.v)).toBeGreaterThan(34);
+    expect(round).toBeGreaterThan(1.2); expect(speed(turn.v)).toBeLessThan(47); expect(speed(turn.v)).toBeGreaterThan(34);
     const reverse = momentumVelocity(start, thrust, Math.PI, 0, true, true, 1 / 60);
     expect(reverse.z).toBeLessThan(-47); expect(Number.isFinite(reverse.x)).toBe(true);
   });

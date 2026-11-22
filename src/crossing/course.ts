@@ -5,17 +5,18 @@ import { passFootprint } from './passTalus';
 
 const eastFoot = archSection((24 - ARCH.x0) / (ARCH.x1 - ARCH.x0));
 const arrivalY = Math.max(eastFoot.cy + eastFoot.ry, passGroundAt(24, eastFoot.cz)) + 3.2;
-export const ARRIVAL = 8.1;
+export const ARRIVAL = 11.5;
+const SCALE = ARRIVAL / 8.1;
 const path = [
   { t: 0, x: -31, y: 24, z: 111 },
-  { t: 2.6, x: -26, y: 12, z: 88 },
-  { t: 3.8, x: -23, y: 10, z: 73 },
-  { t: 4.45, x: -24, y: 12, z: 63 },
-  { t: 4.95, x: -20, y: 16, z: 49 },
-  { t: 5.45, x: -3, y: 19, z: 38 },
-  { t: 5.9, x: 13, y: 25.5, z: 36 },
-  { t: 6.35, x: 23, y: 34, z: 35 },
-  { t: 6.9, x: 25, y: 33, z: 27 },
+  { t: 2.6 * SCALE, x: -26, y: 12, z: 88 },
+  { t: 3.8 * SCALE, x: -23, y: 10, z: 73 },
+  { t: 4.45 * SCALE, x: -24, y: 12, z: 63 },
+  { t: 4.95 * SCALE, x: -20, y: 16, z: 49 },
+  { t: 5.45 * SCALE, x: -3, y: 19, z: 38 },
+  { t: 5.9 * SCALE, x: 13, y: 25.5, z: 36 },
+  { t: 6.35 * SCALE, x: 23, y: 34, z: 35 },
+  { t: 6.9 * SCALE, x: 25, y: 33, z: 27 },
   { t: ARRIVAL, x: 24, y: arrivalY, z: eastFoot.cz + .7 },
 ] as const;
 
@@ -38,8 +39,15 @@ const nearArch = (x: number, z: number) => x >= ARCH.x0 && x <= ARCH.x1 && Math.
 const section = (x: number) => archSection((x - ARCH.x0) / (ARCH.x1 - ARCH.x0));
 const GROUND_CLEARANCE = 2.3, ARCH_CLEARANCE = 1.8;
 
-/** Damp an approach to the ground, then slide along the inflated ellipse if the pilot clips the rock span. */
+export const PASS_BOUNDS = { minX: -140, maxX: 140, minZ: -80, maxZ: 220, ceiling: 120 } as const;
+
+/** Damp an approach to the ground, clamp pass boundaries, then slide along the inflated ellipse if the pilot clips the rock span. */
 export function clearRock(p: Vec, v: Vec, folded: boolean) {
+  if (p.x < PASS_BOUNDS.minX) { p.x = PASS_BOUNDS.minX; v.x = Math.max(0, v.x); }
+  else if (p.x > PASS_BOUNDS.maxX) { p.x = PASS_BOUNDS.maxX; v.x = Math.min(0, v.x); }
+  if (p.z < PASS_BOUNDS.minZ) { p.z = PASS_BOUNDS.minZ; v.z = Math.max(0, v.z); }
+  else if (p.z > PASS_BOUNDS.maxZ) { p.z = PASS_BOUNDS.maxZ; v.z = Math.min(0, v.z); }
+  if (p.y > PASS_BOUNDS.ceiling) { p.y = PASS_BOUNDS.ceiling; v.y = Math.min(0, v.y); }
   const wing = folded ? FOLDED : SPREAD;
   const floor = passFootprint(p.x, p.z, wing) + GROUND_CLEARANCE;
   const ahead = passFootprint(p.x + v.x * .3, p.z + v.z * .3, wing) + GROUND_CLEARANCE;

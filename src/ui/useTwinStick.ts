@@ -14,7 +14,7 @@ import type { OverlayProps, TwinRefs } from './TwinStickOverlay';
 type Contact = { role: 'stick' | 'look'; epoch: number; ox: number; oy: number; lastX: number; lastY: number; lastT: number; dead: boolean };
 type View = { box: ViewBox; layout: TouchLayout };
 const prefsChanged = (a: ReturnType<typeof useGame.getState>, b: ReturnType<typeof useGame.getState>) =>
-  a.controlSize !== b.controlSize || a.flipSides !== b.flipSides || a.shooter !== b.shooter || a.aimButton !== b.aimButton || a.tapControls !== b.tapControls;
+  a.controlSize !== b.controlSize || a.flipSides !== b.flipSides || a.shooter !== b.shooter;
 export function useTwinStick(surface: RefObject<HTMLDivElement | null>, enabled: boolean) {
   const [view, setView] = useState<View | null>(null);
   const viewRef = useRef<View | null>(null), probeEl = useRef<HTMLDivElement | null>(null), frame = useRef(0);
@@ -33,7 +33,7 @@ export function useTwinStick(surface: RefObject<HTMLDivElement | null>, enabled:
     if (!(box.w > 0 && box.h > 0)) return viewRef.current;
     const insets = readInsets(probeEl.current), g = useGame.getState();
     const layout = computeLayout(box.w, box.h, insets, headerBand(box, insets.top), { size: g.controlSize, flip: g.flipSides,
-      fire: g.shooter, aim: g.shooter && g.aimButton && !g.tapControls, tapPad: g.tapControls });
+      fire: g.shooter, aim: g.shooter, tapPad: false });
     const next = { box, layout };
     rest.current!.fit(box.w, layout.orientation === 'landscape', layout.stickZone, g.flipSides);
     viewRef.current = next; setView(next);

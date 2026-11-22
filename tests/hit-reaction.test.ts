@@ -75,7 +75,7 @@ describe('the angel is shoved by a blow (hurtShove.ts)', () => {
     expect(v).toEqual({ x: 0, y: 0, z: -55 }); expect(length(hurtShove)).toBe(0);
     cancelStrike(); shoveAngel(0, 0, 1); shoveStep(v, 1 / 60, false); expect(length(hurtShove)).toBe(0); // landing or on foot
     const player = readFileSync('src/game/Player.tsx', 'utf8'), line = player.split('\n').find(l => l.includes('strikeStep(v, p, dt'))!;
-    expect(player).toContain('const vb = shoveBase(runtime.velocity, gestureBase(runtime.velocity, baseScratch));'); // out of the model's input
+    expect(player).toContain('const vb = shoveBase(runtime.velocity, runtime.velocity);'); // out of the model's input
     expect(line).not.toContain('shoveStep'); // after the model, the strike and the gesture offset; the turn sweep never sees it:
     expect(player).toContain('chosen = { ...v }; shoveStep(v, dt, flying && !runtime.landGoal);');
     expect(player).toContain('sweepTurn(runtime.turn, lessShove(from, fromScratch, true), chosen, lessShove(runtime.velocity, flownScratch, false)');

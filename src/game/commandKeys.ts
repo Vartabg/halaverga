@@ -1,6 +1,3 @@
-// Fight keys live in the scene chunk. Desktop flight-style shortcuts take priority over the four combat digits.
-import { currentFamily } from '@/ui/controls/family';
-import { keysEnabled } from '@/ui/controls/keysPref';
 import { type ShooterState } from './combat';
 import { COMMAND, SHIELD, requestCommand } from './commands';
 
@@ -11,7 +8,6 @@ export function commandKeyDown(e: KeyboardEvent, live: boolean, s: ShooterState)
   if (!live || e.metaKey || e.ctrlKey || e.altKey || e.repeat || /^(INPUT|SELECT|TEXTAREA)$/.test(target?.tagName ?? '')) return false;
   if (e.code in KEYS) {
     if (e.defaultPrevented || target?.isContentEditable || target?.closest?.('dialog,[role="dialog"]')) return false;
-    if (currentFamily() === 'desktop' && keysEnabled()) return false;
     requestCommand(s, KEYS[e.code]);
     return true;
   }

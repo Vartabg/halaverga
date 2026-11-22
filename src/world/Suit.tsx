@@ -24,6 +24,8 @@ import { createStrikeStance, stepStrikeStance } from './strikeStance';
 import { bulkSuit } from './suitBulk';
 import { gameDt } from '@/game/slowMotion';
 import { cannonLink } from './cannonContract';
+import { FLOOR_OFFSET, groundFeet } from './groundFeet';
+import { BONE_COUNT } from './suitSkeleton';
 import { beginSuitSprings, createSuitSprings, followBody, followWings, stepClothSway } from './suitSprings';
 export const SUIT_URL = '/models/archangel.glb';
 export const ADVERSARY_URL = '/models/watcher.glb';
@@ -76,9 +78,10 @@ export default function Suit() {
     // In flight the authored clips blend over the pose targets (and write the added bones); the living layer then adds its motion.
     const authored = applyFlightClips(rig.joints, mix, pose, life, m.hero, state.reduced);
     // Visual only: the lift lowers or bobs the model, never the anchor the camera and physics share.
-    rig.root.position.y += applySuitAnimation(rig.joints, life, pose, state.reduced, m.hero, authored);
+    const skinned = rig.joints.length >= BONE_COUNT;
+    rig.root.position.y += applySuitAnimation(rig.joints, life, pose, state.reduced, m.hero, authored, skinned);
     regalia.step(dt, state.paused || state.reduced || !state.flying);
-    // The blaster (arm cannon, carry and aim, whole-body shot choreography, hand hide) layers over everything, in one guarded block.
+    // The blaster (arm cannon, carry and aim, whole-body shot choreography) layers over everything, in one guarded block.
     const f = blaster, cam = three.camera as PerspectiveCamera;
     f.on = state.shooter; f.third = state.camera === 'third'; f.paused = state.paused; f.reduced = state.reduced; f.epoch = pose.epoch;
     f.flight = pose.flight; f.speed = pose.speed; f.ground = life.ground; f.fov = cam.fov ?? 65; f.height = three.size.height;
@@ -92,6 +95,8 @@ export default function Suit() {
     // Spring follow-through, last over the body (suitSprings.ts): the pose above is the target each bone chases.
     Object.assign(frame, { dt, paused: state.paused, reduced: state.reduced, epoch: pose.epoch, ground: life.ground, command: runtime.shooter.aim.fireHold, brace: stance.current.brace });
     followBody(springs, frame); stepClothSway(springs, rig.root, v, dt, state.paused, state.reduced);
+    // Ground the posed sandals flush onto the collider surface AFTER clips and bone springs so mocap pelvis drops never sink feet.
+    if (skinned && life.ground > 0.001) groundFeet(rig.root, rig.joints, pose.position.y - FLOOR_OFFSET, life.ground);
     // A flinch flares the wings like a brake (angelMotion FLINCH); the wings counter the whole forward pitch, the prone top-up too.
     stepArchangelWings(wings, state.flying, state.paused, state.reduced, pose.speed, v.y, roll, dt, Math.max(pose.brake, moves.current.flinch), strike.phase === 1);
     alignArchangelWings(wings, rig.root, pose.lean + moves.current.pitch);

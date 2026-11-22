@@ -20,12 +20,7 @@ const CONTROLS = ['ControlsPicker-module', 'controls-picker', 'halaverga.control
 const VOTE = ['VoteCard-module', 'vote-card', '/api/vote', 'halaverga.vote'];
 // The Field guide (copy, tablet record, build stamp, QR) is a chunk opened from the header, the skip link, a tablet's Read button or the E key
 // (useFieldGuide): its headings and button copy are unique to it, so the landing page can never pull it back in by a static import.
-const GUIDE = ['Explore through text', 'INSPIRED BY 1 ENOCH', 'Recover tablet record', 'Playtest this build'];
-// The Flow and Simple trackpad panels belong to non-default profiles: lazy chunks, fetched only when their profile is on (data-testids are unique to them).
-const TRACKPAD = ['flow-hud', 'simple-trackpad-hud'];
-// Main measured 614.9 KB (PR #11); the blaster keeps only its input handlers and plain state on the landing page. The screen cleanup moved the Field guide
-// and then the two trackpad panels to lazy chunks and measured 627.1 KB (it was 635.6 KB), so the budget is ceil(627.1) + 1. A ratchet: it is lowered when
-// a change measures lower, never raised.
+const GUIDE = ['Explore through text', 'INSPIRED BY 1 ENOCH', 'Recover tablet record'];
 const BUDGET_KB = 629;
 const html = await readFile(root + '.next/server/app/index.html', 'utf8').catch(() => {
   throw new Error('No landing build found: run `next build` first.');
@@ -38,7 +33,7 @@ let bytes = 0; const found = [];
 for (const src of sources) {
   const body = await readFile(root + '.next/' + src.slice('/_next/'.length).split('?')[0], 'utf8');
   bytes += Buffer.byteLength(body);
-  for (const marker of [...SCENE, ...SHOOTER, ...TOUCH, ...LAB, ...CONTROLS, ...VOTE, ...GUIDE, ...TRACKPAD]) if (body.includes(marker)) found.push(`${marker} in ${src}`);
+  for (const marker of [...SCENE, ...SHOOTER, ...TOUCH, ...LAB, ...CONTROLS, ...VOTE, ...GUIDE]) if (body.includes(marker)) found.push(`${marker} in ${src}`);
 }
 const kb = bytes / 1024;
 console.log(`Landing first load: ${sources.size} scripts, ${kb.toFixed(1)} KB (budget ${BUDGET_KB} KB).`);

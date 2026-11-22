@@ -84,7 +84,7 @@ export function advanceSuitAnimation(a: SuitAnimation, pose: AnimatedPose, input
  * clip authority from applyFlightClips: the authored pose replaces the procedural hover drift by that much, and the idle arms and the
  * impact reaction by the arm authority (`armAuthority`).
  */
-export function applySuitAnimation(joints: Object3D[], a: SuitAnimation, pose: AnimatedPose, reduced: boolean, hero = 1, authored = 0) {
+export function applySuitAnimation(joints: Object3D[], a: SuitAnimation, pose: AnimatedPose, reduced: boolean, hero = 1, authored = 0, skinned = false) {
   const soft = reduced ? .3 : 1, gait = a.gait, idle = a.ground * (1 - gait) * soft, arms = armAuthority(a, authored);
   // The relaxed arms of the grounded idle give way to the authored arms (the landing flare, or the flight pose easing out).
   const rest = idle * (1 - arms), hover = (1 - a.ground) * (1 - pose.power) * soft;
@@ -126,10 +126,11 @@ export function applySuitAnimation(joints: Object3D[], a: SuitAnimation, pose: A
   // Hinge guards: nothing above bends an elbow backward or a knee forward in normal play; these keep it that way.
   for (const i of ELBOWS) joints[i].rotation.x = Math.max(0, joints[i].rotation.x);
   for (const i of KNEES) joints[i].rotation.x = Math.min(0, joints[i].rotation.x);
-  // Keep the lower sole at ground height whenever grounded and through the push-off crouch. During the crouch the anchor is
-  // already rising, so the model holds the takeoff height and catches up as the legs extend; reduced motion rides with the anchor.
+  // Keep the lower sole at ground height whenever grounded and through the push-off crouch. Skinned rigs (archangel.glb)
+  // defer foot planting to groundFeet.ts after mocap clips and bone springs so the rendered sandals always sit flush on stone.
   const plant = a.flying ? hold : 1, rise = a.flying && !reduced ? clamp(pose.position.y - a.takeoffY, 0, 2) * hold : 0;
-  const lift = plant * (REST_SOLE - Math.min(soleHeight(joints, 4, 8), soleHeight(joints, 5, 9))) - rise + (1 - plant) * hover * (1 - a.approach) * .06 * bob;
+  const soleLift = skinned ? 0 : plant * (REST_SOLE - Math.min(soleHeight(joints, 4, 8), soleHeight(joints, 5, 9)));
+  const lift = soleLift - rise + (1 - plant) * hover * (1 - a.approach) * .06 * bob;
   // A caught fall or a touchdown switches the plant in one frame: blend the height change out over .15 s instead of popping.
   if (a.pending) { a.blend = a.lastLift - lift; a.pending = false; }
   a.lastLift = lift + a.blend * (1 - smooth(0, .15, a.switched));

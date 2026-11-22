@@ -13,12 +13,9 @@ type Ray = InstanceType<RayApi['Ray']>;
 type Safe = { canLand(target: Vec): boolean };
 type SafePath = Safe & { pathClear(from: Vec, to: Vec): boolean };
 
-/**
- * Twin touch flies level (view pitch ignored) unless the player chose "Fly where I look". Desktop and classic keep pitch coupling,
- * and so does every Gesture Lab scheme (a drawn dive or a Brush soar pitches the flight).
- */
-export function levelFlight(state: { touchScheme: string; flyWhereILook: boolean; controlLab?: string }): boolean {
-  return state.touchScheme === 'twin' && !state.flyWhereILook && (state.controlLab ?? 'standard') === 'standard' && touchMode();
+/** Twin touch flies level (view pitch ignored) unless the player chose "Fly where I look". Desktop always follows camera pitch. */
+export function levelFlight(state: { flyWhereILook: boolean }): boolean {
+  return !state.flyWhereILook && touchMode();
 }
 
 const down = { x: 0, y: -1, z: 0 }, hitPoint = new Vector3();
@@ -42,9 +39,12 @@ export type TouchLandContext = { world: World; rapier: RayApi; collider: Collide
  * during another approach) a landable surface within LAND_WINDOW below starts the landing: landGoal is set, and descendUsed makes
  * readIntent drop Descend's sink so moving() does not cancel the approach. Returns true when it started one (Player resets its stall timer).
  */
+/** Whether Descend is held (touch Descend button OR desktop KeyC). */
+export const descendHeld = () => !!runtime.stick.descend || runtime.keys.has('KeyC');
+
 export function touchLandStep(ctx: TouchLandContext): boolean {
-  const st = runtime.stick;
-  if (!st.descend) { st.descendUsed = false; return false; }
+  const st = runtime.stick, held = descendHeld();
+  if (!held) { st.descendUsed = false; return false; }
   if (!ctx.flying || st.descendUsed || runtime.landGoal) return false;
   const hit = probeBelow(ctx.world, ctx.rapier, ctx.collider, ctx.safe, ctx.position, FOOT + LAND_WINDOW);
   if (!hit) return false;
@@ -78,12 +78,12 @@ export type BlockedContext = Omit<TouchLandContext, 'safe'> & { safe: SafePath; 
  * (store.descendBlocked) until it is released, the descent resumes, or the suit moves 3 m and a new search finds one.
  */
 export function touchBlockedStep(ctx: BlockedContext): boolean {
-  const st = runtime.stick, g = useGame.getState();
-  const stalled = ctx.flying && !!st.descend && !st.descendUsed && !runtime.landGoal && ctx.clearance && Math.abs(ctx.vy) < BLOCKED.vy;
+  const st = runtime.stick, g = useGame.getState(), held = descendHeld();
+  const stalled = ctx.flying && held && !st.descendUsed && !runtime.landGoal && ctx.clearance && Math.abs(ctx.vy) < BLOCKED.vy;
   if (!stalled) {
     blocked.time = 0;
-    if (!st.descend) blocked.searched = null;
-    if (g.descendBlocked && !(ctx.flying && st.descend && ctx.clearance)) useGame.setState({ descendBlocked: false });
+    if (!held) blocked.searched = null;
+    if (g.descendBlocked && !(ctx.flying && held && ctx.clearance)) useGame.setState({ descendBlocked: false });
     return false;
   }
   blocked.time += ctx.dt;
