@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('Mount Hermon (/): grounded start, 360 turning, takeoff, pause and Exit to title', async ({ page }) => {
+test('Mount Hermon (/): single-CTA landing, Wave 1 HUD, 360 turning, takeoff, pause and Exit to title', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
@@ -8,7 +8,8 @@ test('Mount Hermon (/): grounded start, 360 turning, takeoff, pause and Exit to 
   await page.goto('/');
   const ascend = page.getByRole('button', { name: 'Ascend Mount Hermon' });
   await expect(ascend).toBeEnabled({ timeout: 25000 });
-  // Retired voting and 10-scheme control lab picker must be gone.
+  // Retired shepherd detour, voting, and 10-scheme control lab picker must be gone.
+  await expect(page.getByRole('link', { name: /Cloven Arch/i })).toHaveCount(0);
   await expect(page.getByText(/vote/i)).toHaveCount(0);
   await expect(page.getByTestId('controls-trigger')).toHaveCount(0);
 
@@ -16,6 +17,14 @@ test('Mount Hermon (/): grounded start, 360 turning, takeoff, pause and Exit to 
   const telemetry = page.getByTestId('flight-telemetry');
   await expect(telemetry).toBeVisible();
   await expect(telemetry).toHaveAttribute('data-flying', 'false');
+
+  // Wave 1 Summit Battle objective is immediately visible and clear.
+  const hud = page.getByTestId('battle-hud');
+  await expect(hud).toBeVisible();
+  await expect(hud).toHaveAttribute('data-wave', '1');
+  await expect(hud).toContainText('WAVE I OF III');
+  await expect(hud).toContainText('Break the Vanguard');
+  await expect(hud).toContainText('0 / 3 cast down');
 
   // Keyboard 360° look turns smoothly from 0 heading.
   const headingBefore = Number(await telemetry.getAttribute('data-heading'));
@@ -48,32 +57,5 @@ test('Mount Hermon (/): grounded start, 360 turning, takeoff, pause and Exit to 
   await pauseCard.getByRole('button', { name: 'Exit to title' }).click();
   await expect(ascend).toBeVisible();
   await expect(telemetry).toHaveCount(0);
-  expect(errors).toEqual([]);
-});
-
-test('The Cloven Arch (/crossing): hover start, pause menu with Restart and Exit to title', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', e => errors.push(e.message));
-  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
-
-  await page.goto('/crossing');
-  const launch = page.getByRole('button', { name: 'Take wing' });
-  await expect(launch).toBeEnabled({ timeout: 25000 });
-  await expect(page.getByRole('link', { name: 'Exit to title' })).toBeVisible();
-
-  await launch.click();
-  const stage = page.locator('main');
-  await expect(stage).toHaveAttribute('data-phase', 'flight');
-
-  // Escape opens Flight paused with Resume, Restart, and Exit to title.
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('heading', { name: 'Flight paused' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Resume flight' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Restart' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Exit to title' })).toBeVisible();
-
-  // Restart resumes fresh flight.
-  await page.getByRole('button', { name: 'Restart' }).click();
-  await expect(stage).toHaveAttribute('data-phase', 'flight');
   expect(errors).toEqual([]);
 });

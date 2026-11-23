@@ -103,7 +103,7 @@ export default function Experience() {
       {state.started && <div className={styles.bandProbe} data-band="" aria-hidden="true" />}
       <Landing started={state.started} failed={failed} ready={ready} zoomNote={state.zoomNote} note={guide.note} onEnter={enter} onRetry={retry} />
       {state.started && <>
-        {state.shooter && <Boundary fallback={null} onError={skip}><BattleHud /></Boundary>}
+        {state.shooter && <Boundary fallback={null} onError={skip}><BattleHud onEnter={enter} /></Boundary>}
         {TouchControls && <TouchControls key={`${state.paused}-${state.inputEpoch}`} />}
         {playing && <>
           {state.shooter ? <Boundary fallback={<Reticle />} onError={() => shooterFault('hud', null)}><ShooterHud /></Boundary> : <Reticle />}
@@ -119,7 +119,7 @@ export default function Experience() {
             Move mouse to look · WASD walk/fly · Space take off/climb · C descend/land · Shift boost · Click/F strike · Right-click/V guard · Esc pause
           </div>}
         </>}
-        {state.paused && !state.panel && !guide.Guide && !failed && <PauseCard ready={ready} onEnter={enter} note={guide.note} />}
+        {state.paused && !state.panel && !guide.Guide && !state.battleModal && !failed && <PauseCard ready={ready} onEnter={enter} note={guide.note} />}
       </>}
       <div className="sr-only" aria-live="polite">{state.message}</div>
       {guide.Guide && <Boundary fallback={null} onError={guide.fail}><guide.Guide onClose={closeGuide} /></Boundary>}

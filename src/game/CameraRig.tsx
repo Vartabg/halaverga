@@ -35,8 +35,8 @@ export default function CameraRig() {
     const persp = 'fov' in camera ? camera as PerspectiveCamera : null;
     const aspect = persp ? persp.aspect : 1, w = shortWeight(size.height, aspect), hip = hipFovFor(aspect, w);
     const resized = w !== lastW || hip !== lastHip;
-    // Paused, the view stays frozen, except that a rotation or resize re-frames it once at zero elapsed time (no damp or spring moves).
-    if (state.paused && initialized.current && !resized) return;
+    // Paused, the view stays frozen, except that a rotation, resize or reset/title poseEpoch change re-frames it once at zero elapsed time.
+    if (state.paused && initialized.current && !resized && epoch.current === runtime.poseEpoch) return;
     const elapsed = state.paused ? 0 : Math.min(dt, .05), shooter = runtime.shooter, fx = shooter.camFx, aim = shooter.aim, reduced = state.reduced;
     const blend = reduced ? 0 : aim.blend;
     const steering = moveKeys.some(k => runtime.keys.has(k)) || runtime.stick.active;

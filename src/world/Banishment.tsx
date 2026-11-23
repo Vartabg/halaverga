@@ -42,7 +42,14 @@ export default function Banishment() {
   const list = [parts.rings, parts.arcs, parts.chains, parts.lines, parts.shield];
   useEffect(() => { parts.seen.last = banish.fxSerial; return () => list.forEach(m => { m.geometry.dispose(); (m.material as MeshBasicMaterial).dispose(); m.dispose(); }); }, [parts]); // eslint-disable-line react-hooks/exhaustive-deps
   useFrame(({ camera }) => {
-    const b = banish, s = runtime.shooter, now = b.clock, reduced = useGame.getState().reduced;
+    const b = banish, s = runtime.shooter, now = b.clock, game = useGame.getState(), reduced = game.reduced;
+    if (!game.started) {
+      for (const slot of parts.slots) slot.t = -1e9;
+      parts.quench = -1e9;
+      parts.seen.last = b.fxSerial;
+      for (const mesh of list) { mesh.count = 0; mesh.instanceMatrix.needsUpdate = true; }
+      return;
+    }
     for (let n = Math.max(parts.seen.last + 1, b.fxSerial - b.fx.length + 1); n <= b.fxSerial; n++) {
       const e = b.fx[(n - 1) % b.fx.length];
       combatAudio(e.kind, isElite(e.drone), banish.combo, b.guardTime[e.drone] > 0, e.n);

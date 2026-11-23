@@ -54,7 +54,7 @@ export default function PauseCard({ ready, onEnter, note = '' }: Props) {
     banish.resetRequested = true;
     resetFlightToThreshold();
     runtime.reset = true;
-    useGame.setState({ flying: false, landing: false, checkpoint: START });
+    useGame.setState({ flying: false, landing: false, checkpoint: START, battleModal: false });
     persistGame();
     onEnter();
   };
@@ -64,7 +64,7 @@ export default function PauseCard({ ready, onEnter, note = '' }: Props) {
     resetBattle(runtime.shooter.stats.kills);
     banish.resetRequested = true;
     resetFlightToThreshold();
-    useGame.setState({ started: false, paused: true, panel: false, journal: false, flying: false, landing: false, checkpoint: START, message: '', leavePrompt: false });
+    useGame.setState({ started: false, paused: true, panel: false, journal: false, battleModal: false, flying: false, landing: false, checkpoint: START, message: '', leavePrompt: false });
     persistGame();
   };
 

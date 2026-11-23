@@ -17,9 +17,13 @@ export default function SealedGround() {
     clear(); return clear;
   }, []);
   useFrame((_, elapsed) => {
-    const game = useGame.getState(); if (game.paused) return;
-    if (battle.clock < state.clock) { sealedGround.count = 0; sealedGround.centers.forEach(p => p.set(0, 0, 0, 0)); state.seen = banish.fxSerial; }
+    const game = useGame.getState();
+    if (battle.clock < state.clock) {
+      sealedGround.count = 0; sealedGround.centers.forEach(p => p.set(0, 0, 0, 0)); state.seen = banish.fxSerial;
+      state.groups.forEach(g => { if (g) g.visible = false; });
+    }
     state.clock = battle.clock;
+    if (game.paused) return;
     for (let n = Math.max(state.seen + 1, banish.fxSerial - banish.fx.length + 1); n <= banish.fxSerial; n++) {
       const e = banish.fx[(n - 1) % banish.fx.length];
       if (e.kind === FX.seal && isElite(e.drone)) {

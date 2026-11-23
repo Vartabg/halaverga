@@ -1,6 +1,6 @@
 import { droneAlive, type ShooterState } from './combat';
 import { MODE, type BanishState } from './banishState';
-import { ELITE } from './encounter';
+import { armorFor, ELITE } from './encounter';
 import { stepWardenAttacks } from './wardenAttacks';
 import { takeWardenCounter } from './wardenCounter';
 import { flightFeel } from './flightFeel';
@@ -11,8 +11,8 @@ export function absorbEliteStrike(b: BanishState, s: ShooterState, i: number) {
   // An adjacent counter may land before Player ever sees the dive phase. It still leaves the parked-hover intent.
   if (counter) flightFeel.brake = false;
   if (b.armor[i] === 0) return false;
-  // The first hit provokes the duel. Its last armor layer needs a defended attack, not another timed spam loop.
-  if (b.armor[i] < 2 && !counter) {
+  // The first hit provokes the duel. Remaining armor layers require a defended attack + counter, not another spam loop.
+  if (b.armor[i] < armorFor(i) && !counter) {
     b.guardTime[i] = .8; b.retaliate[i] = 1; b.mode[i] = MODE.staggered; b.timer[i] = ELITE.reaction;
     s.drones.held[i] = 1; b.wardens.cool[i] = 0; return true;
   }

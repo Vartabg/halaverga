@@ -16,8 +16,10 @@ import { createAssistMemory } from './aimAssist';
 import { createStepContext, stepShooter, type AudioSink } from './shooterStep';
 import { autoFire, resetAutoFire } from './autoFire';
 import { banish, resetBanish, stepBanish } from './banish';
+import { battle, resetBattle } from './celestialBattle';
 import { commandKeyDown, commandKeyUp } from './commandKeys';
 import { updateFlowPaths } from './combatFlow';
+import { resetDroneWaves, stepWaves } from './waves';
 // The suit blaster's frame loop (scene chunk): priority -25, after the flight presentation (-30) and before the suit (-20) and
 // the camera rig (-10), which publishes the camera ray this step reads one frame later. Mounted only while the setting is on.
 const options: PlayOptions = { pan: 0, gain: 1, chain: 0 };
@@ -34,6 +36,15 @@ export default function Shooter() {
   const compiled = useRef(false);
   const frame = useMemo(() => guarded('Shooter', (state: RootState, delta: number) => {
     const game = useGame.getState(), p = runtime.position, h = presentation.position, ctx = parts.ctx;
+    // Handle Restart / Exit to title unconditionally — even while paused on the title backdrop — so Wave 2/3 enemies clear immediately.
+    if (banish.resetRequested) {
+      resetDroneWaves(runtime.shooter, parts.sim);
+      resetBattle(runtime.shooter.stats.kills);
+      resetBanish(banish, runtime.shooter);
+      resetSlowMotion();
+      resetCounter();
+      if (game.battleModal) useGame.setState({ battleModal: false });
+    }
     // Slow motion after a counter (slowMotion.ts): game systems take scaled steps; input and the camera keep real time.
     const scaled = delta * stepSlowMotion(delta, game.paused, game.reduced);
     ctx.dt = scaled; ctx.realDt = delta; ctx.paused = game.paused; ctx.reduced = game.reduced; ctx.flying = game.flying;
@@ -55,6 +66,7 @@ export default function Shooter() {
     if (!game.paused) {
       updateFlowPaths(runtime.shooter, p, parts.world.lineClear, state.size); updateCounterWindow(runtime.shooter, p, delta, game.flying);
       tryCounter(runtime.shooter, p); stepBanish(banish, runtime.shooter, p, scaled); settleCounter(runtime.shooter, p);
+      stepWaves(battle, banish, runtime.shooter, parts.sim, p, delta, false, parts.world.lineClear);
     }
     if (!compiled.current) {
       // Compile the pooled drone and effect programs now, so the first shot never stalls on a shader compile.

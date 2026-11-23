@@ -7,7 +7,7 @@ export type CameraMode = 'third' | 'first';
 export const CONTROLS_VERSION = 7;
 
 type GameState = {
-  started: boolean; paused: boolean; ready: boolean; panel: boolean; journal: boolean;
+  started: boolean; paused: boolean; ready: boolean; panel: boolean; journal: boolean; battleModal: boolean;
   camera: CameraMode; quality: 'high' | 'low'; reduced: boolean; muted: boolean;
   heroPoses: boolean; lookSensitivity: number;
   shooter: boolean; aimAssist: number; controlsVersion: number; autoFire: boolean;
@@ -22,7 +22,7 @@ type GameState = {
 };
 
 export const useGame = create<GameState>((set) => ({
-  started: false, paused: true, ready: false, panel: false, journal: false,
+  started: false, paused: true, ready: false, panel: false, journal: false, battleModal: false,
   camera: 'third', quality: 'high', reduced: false, muted: true,
   heroPoses: true, lookSensitivity: 1,
   shooter: true, aimAssist: 1, controlsVersion: CONTROLS_VERSION, autoFire: true,

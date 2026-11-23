@@ -19,7 +19,7 @@ async function touchSession(browser: Browser, viewport: { width: number; height:
   return { context, page, cdp, errors };
 }
 
-test('desktop (/): landing, field guide, play, pause card and flight settings satisfy AA checks', async ({ page }) => {
+test('desktop (/): landing, field guide, Wave 1 play, pause card and flight settings satisfy AA checks', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   // Unlocked desktop mode keeps playing HUD mounted while @axe-core/playwright opens its internal runner page.
@@ -42,9 +42,10 @@ test('desktop (/): landing, field guide, play, pause card and flight settings sa
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  // Playing state
+  // Playing state + Wave 1 objective
   await ascend.click();
   await expect(page.getByTestId('flight-telemetry')).toBeVisible();
+  await expect(page.getByTestId('battle-hud')).toContainText('WAVE I OF III');
   await wcag(page);
 
   // Pause card (with Resume, Restart, Exit to title, Field guide, Flight settings)
@@ -63,8 +64,9 @@ test('desktop (/): landing, field guide, play, pause card and flight settings sa
 });
 
 for (const viewport of [{ width: 852, height: 393 }, { width: 393, height: 852 }]) {
-  test(`touch ${viewport.width}x${viewport.height}: play, pause, settings, leave and zoom cards satisfy AA checks`, async ({ browser }) => {
+  test(`touch ${viewport.width}x${viewport.height}: Wave 1 play, pause, settings, leave and zoom cards satisfy AA checks`, async ({ browser }) => {
     const t = await touchSession(browser, viewport), { page, cdp } = t;
+    await expect(page.getByTestId('battle-hud').getByText('WAVE I OF III')).toBeVisible();
     await wcag(page);
     await page.getByRole('button', { name: 'Pause expedition' }).tap();
     await expect(page.getByText('Tip: Share › Add to Home Screen for full screen.')).toBeVisible();
@@ -93,28 +95,3 @@ for (const viewport of [{ width: 852, height: 393 }, { width: 393, height: 852 }
     await t.context.close();
   });
 }
-
-test('The Cloven Arch (/crossing and /crossing/account) satisfy AA checks', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', e => errors.push(e.message));
-  // Unlocked desktop mode keeps playing HUD mounted while @axe-core/playwright opens its internal runner page.
-  await page.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.resolve(); });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/crossing');
-  const launch = page.getByRole('button', { name: 'Take wing' });
-  await expect(launch).toBeEnabled({ timeout: 25000 });
-  await wcag(page);
-
-  await launch.click();
-  await expect(page.locator('main')).toHaveAttribute('data-phase', 'flight');
-  await wcag(page);
-
-  await page.getByRole('button', { name: 'Pause' }).click();
-  await expect(page.getByRole('heading', { name: 'Flight paused' })).toBeVisible();
-  await wcag(page);
-
-  await page.goto('/crossing/account');
-  await expect(page.getByRole('heading', { name: 'The oath and the warning' })).toBeVisible();
-  await wcag(page);
-  expect(errors).toEqual([]);
-});

@@ -63,7 +63,10 @@ export default function Suit() {
   useFrame((three, realDt) => {
     const dt = gameDt(realDt); // slow motion slows the angel's animation too
     const state = useGame.getState(), m = motion.current, life = animation.current, mix = flight.current;
-    if (m.epoch !== pose.epoch) Object.assign(m, { epoch: pose.epoch, hero: state.heroPoses ? 1 : 0 });
+    if (m.epoch !== pose.epoch) {
+      Object.assign(m, { epoch: pose.epoch, hero: state.heroPoses ? 1 : 0 });
+      if (!state.flying) { wings.motion.unfold = 0; wings.strikeFold = 0; }
+    }
     if (!state.paused) advanceSuitMotion(m, state.heroPoses, dt);
     beginSuitSprings(springs);
     input.flying = state.flying; input.landing = state.landing; input.paused = state.paused; input.reduced = state.reduced;
