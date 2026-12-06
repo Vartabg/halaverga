@@ -2,7 +2,7 @@ import { PHASE, type ShooterState, type Vec3 } from './combat';
 import { isElite } from './encounter';
 import { clearShove, shoveAngel } from './hurtShove';
 
-export const BATTLE = { goal: 8, ward: 3, bolts: 12, speed: 19, windup: .9, cadence: 4.8, range: 65, grace: 2.5 } as const;
+export const BATTLE = { goal: 8, ward: 3, bolts: 12, boltLifetime: 5, hitRadius: 1.35, speed: 19, windup: .9, cadence: 4.8, range: 65, grace: 2.5 } as const;
 /** src: the demon that threw it (a counter dives back at it). */
 type Bolt = { live: boolean; age: number; p: Vec3; v: Vec3; src: number };
 export type BattleState = {
@@ -44,8 +44,8 @@ export function stepBattle(b: BattleState, s: ShooterState, player: Vec3, dt: nu
     if (!bolt.live) continue;
     old.x = bolt.p.x; old.y = bolt.p.y; old.z = bolt.p.z;
     bolt.p.x += bolt.v.x * step; bolt.p.y += bolt.v.y * step; bolt.p.z += bolt.v.z * step; bolt.age += step;
-    if (!segmentClear(old, bolt.p) || bolt.age > 5) { bolt.live = false; continue; }
-    if (segmentDistance(old, bolt.p, player) < 1.35) {
+    if (!segmentClear(old, bolt.p) || bolt.age > BATTLE.boltLifetime) { bolt.live = false; continue; }
+    if (segmentDistance(old, bolt.p, player) < BATTLE.hitRadius) {
       bolt.live = false;
       if (shielded(s, bolt.v)) { b.quenched++; continue; }
       if (b.invulnerable <= 0) { b.ward--; b.invulnerable = BATTLE.grace; b.hurt = .65; shoveAngel(bolt.v.x, bolt.v.y, bolt.v.z); }

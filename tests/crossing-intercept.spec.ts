@@ -18,6 +18,7 @@ test('a low dive and a fresh sword press turn the Watcher away', async ({ page }
   await page.keyboard.up('ArrowDown');
   await page.keyboard.up('ArrowLeft');
   await expect(reach(page)).toBeVisible({ timeout: 8000 });
+  await expect(page.getByRole('status')).toHaveText('Strike now.');
   await page.keyboard.press('Space');
   await expect(won(page)).toBeVisible();
   await page.waitForTimeout(1700);
@@ -52,6 +53,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [thumb] });
       await page.screenshot({ path: info.outputPath('high-approach.png') });
       await expect(reach(page)).toBeVisible({ timeout: 10000 });
+      await expect(page.getByRole('status')).toHaveText('Strike now.');
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await expect(won(page)).toBeVisible();
       await page.waitForTimeout(1800);

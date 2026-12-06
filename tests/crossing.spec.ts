@@ -6,18 +6,23 @@ test('a flight without steering lets the Watcher through and offers a fresh atte
   await page.getByRole('button', { name: 'Take wing' }).click();
   const game = page.getByRole('main');
   await expect(game).toHaveAttribute('data-phase', 'flight');
+  const objective = page.getByRole('status');
+  await expect(objective).toHaveText('Dive left into the snow hollow.');
+  await expect(page.getByRole('button', { name: 'Strike the Watcher' })).toBeDisabled();
   await expect.poll(async () => {
     await page.keyboard.press('KeyC');
     return game.getAttribute('data-phase');
   }, { intervals: [160], timeout: 35000 }).toBe('late');
   await expect(page.getByRole('heading', { name: 'The travelers turn back.' })).toBeVisible();
   await expect(game).toHaveAttribute('data-story-beat', 'hidden');
+  await expect(page.getByText('Try the low route. Dive left at takeoff, then level out.')).toBeVisible();
   const retry = page.getByRole('button', { name: 'Fly again' });
   await expect(retry).toBeFocused();
   await retry.press('Enter');
   await expect(game).toHaveAttribute('data-phase', 'flight');
   await expect(game).toHaveAttribute('data-in-reach', 'false');
   await expect(game).toHaveAttribute('data-story-beat', 'pursuit');
+  await expect(objective).toHaveText('Dive left into the snow hollow.');
 });
 
 test('opening, pause and context-loss recovery are accessible by keyboard', async ({ page }) => {
@@ -31,6 +36,7 @@ test('opening, pause and context-loss recovery are accessible by keyboard', asyn
   await page.keyboard.press('Escape');
   const resume = page.getByRole('button', { name: 'Resume flight' });
   await expect(resume).toBeFocused();
+  await expect(page.getByRole('status')).toBeEmpty();
   expect((await scan()).violations).toEqual([]);
   await resume.press('Enter');
   await expect(page.getByRole('main')).toBeFocused();

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CLASSIC, seed } from './shooter-browser';
+import { FIGHT_CAMERA } from '../src/game/combatCamera';
 for (const { touch, viewport } of [{ touch: false, viewport: { width: 1440, height: 900 } }, { touch: true, viewport: { width: 852, height: 393 } }, { touch: true, viewport: { width: 393, height: 852 } }]) test(`chain real sword contacts with ${touch ? 'phone taps' : 'keyboard presses'} at ${viewport.width}x${viewport.height} and no ritual gestures`, async ({ browser }) => {
   test.setTimeout(90000);
   const context = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch,
@@ -30,7 +31,8 @@ for (const { touch, viewport } of [{ touch: false, viewport: { width: 1440, heig
     });
     let peak = 0, engaged = false, captured = false, manualChecked = false;
     for (let n = 0; n < 180 && (peak < 3 || Number(await hud.getAttribute('data-banished')) < 3); n++) {
-      if (engaged && !await target.isVisible() && JSON.parse((await target.getAttribute('data-camera'))!).phase === 0) {
+      const approaching = await target.isVisible() && await target.getAttribute('data-approach') === 'true';
+      if (engaged && (!await target.isVisible() || approaching) && JSON.parse((await target.getAttribute('data-camera'))!).phase === 0) {
         await page.keyboard.press('KeyB'); await page.keyboard.down('KeyV');
         const t = page.getByTestId('flight-telemetry'), p = JSON.parse((await t.getAttribute('data-position'))!);
         const yaw = Number(await t.getAttribute('data-heading')), pitch = Number(await t.getAttribute('data-pitch'));
@@ -61,8 +63,13 @@ for (const { touch, viewport } of [{ touch: false, viewport: { width: 1440, heig
       peak = Math.max(peak, Number(await hud.getAttribute('data-combo')));
       if (!captured && await target.getAttribute('data-active') === 'true' && await target.isVisible()) {
         await page.screenshot({ path: test.info().outputPath('strike-focus.png') }); captured = true;
+        const telemetry = page.getByTestId('flight-telemetry'), heading = Number(await telemetry.getAttribute('data-heading'));
         await page.keyboard.down('ArrowLeft');
-        try { await expect.poll(async () => JSON.parse((await target.getAttribute('data-camera'))!).manual, { intervals: [16], timeout: 1500 }).toBeGreaterThan(.2); manualChecked = true; }
+        try {
+          await expect.poll(async () => Math.abs(Number(await telemetry.getAttribute('data-heading')) - heading)).toBeGreaterThan(.02);
+          if (FIGHT_CAMERA.follow) await expect.poll(async () => JSON.parse((await target.getAttribute('data-camera'))!).manual).toBeGreaterThan(.2);
+          manualChecked = true;
+        }
         finally { await page.keyboard.up('ArrowLeft'); }
       }
     }
@@ -71,8 +78,6 @@ for (const { touch, viewport } of [{ touch: false, viewport: { width: 1440, heig
       const w = window as typeof window & { cameraFrames: Record<string, number>[]; cameraTimer: number };
       clearInterval(w.cameraTimer); return w.cameraFrames;
     });
-    const tracked = frames.filter(f => f.phase === 1 && f.age > .18 && f.manual === 0 && f.weight > .5);
-    expect(tracked.length).toBeGreaterThan(8);
     const focused = frames.filter(f => f.cueVisible && f.cueActive);
     expect(focused.length).toBeGreaterThan(5);
     expect(focused.every(f => f.cueTarget === f.cueStrike), 'the ring stays on the struck demon until contact').toBe(true);
@@ -80,13 +85,17 @@ for (const { touch, viewport } of [{ touch: false, viewport: { width: 1440, heig
     expect(edges.length).toBeGreaterThan(0);
     expect(edges.every(f => f.cueX >= 37 && f.cueX <= viewport.width - 37 && f.cueY >= 111 && f.cueY <= viewport.height - 99)).toBe(true);
     console.log('COMBAT CUES', { focused: focused.length, edge: edges.length });
-    const visible = (x: number, y: number) => Math.abs(x) < .95 && Math.abs(y) < .95;
-    const targetInFrame = tracked.filter(f => visible(f.targetX, f.targetY)).length / tracked.length;
-    const heroInFrame = tracked.filter(f => visible(f.heroX, f.heroY)).length / tracked.length;
-    console.log('COMBAT FRAMING', { viewport, samples: tracked.length, targetInFrame, heroInFrame });
+    if (FIGHT_CAMERA.follow) {
+      const tracked = frames.filter(f => f.phase === 1 && f.age > .18 && f.manual === 0 && f.weight > .5);
+      expect(tracked.length).toBeGreaterThan(8);
+      const visible = (x: number, y: number) => Math.abs(x) < .95 && Math.abs(y) < .95;
+      expect(tracked.filter(f => visible(f.targetX, f.targetY)).length / tracked.length).toBeGreaterThanOrEqual(.85);
+      expect(tracked.filter(f => visible(f.heroX, f.heroY)).length / tracked.length).toBeGreaterThanOrEqual(.95);
+    } else {
+      expect(focused.every(f => f.weight === 0), 'the ring tracks the strike while the pilot keeps the camera').toBe(true);
+    }
     await test.info().attach('combat-camera-frames', { body: JSON.stringify(frames), contentType: 'application/json' });
     expect(peak).toBeGreaterThanOrEqual(3);
-    expect(targetInFrame).toBeGreaterThanOrEqual(.85); expect(heroInFrame).toBeGreaterThanOrEqual(.95);
     expect(manualChecked, 'manual steering takes over during a live strike').toBe(true);
     console.log('CHAIN END', await hud.evaluate(e => ({ ...((e as HTMLElement).dataset) })));
     try { await expect.poll(async () => Number(await hud.getAttribute('data-banished')), { timeout: 8000 }).toBeGreaterThanOrEqual(3); }

@@ -87,7 +87,7 @@
   min-height: 54px;
   font-weight: 650;
 }
-.strike small { font-size: .78rem; font-weight: 400; }
+.strike[aria-disabled="true"] { background: #332f32; color: #e2d9ce; border-style: dashed; }
 .strike[data-reach="true"] { background: #ffe1a3; color: #271d1b; border-color: #fff3d7; }
 .panel[data-ending="true"] { width: auto; max-width: 92%; padding: .9rem 1.15rem; }
 .panel[data-ending="true"] h1 { font-size: clamp(1.7rem, 4vw, 2.4rem); margin: 0 0 .5em; }

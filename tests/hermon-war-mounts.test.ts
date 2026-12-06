@@ -17,7 +17,8 @@ it('keeps the massif, the cedars and the village on the mountain', () => {
 it('keeps the demons, their wardens and the battle panels mounted', () => {
   const drones = read('src/world/Drones.tsx'), hud = read('src/ui/BattleHud.tsx'), experience = read('src/ui/Experience.tsx'), hint = read('src/ui/ControlsHint.tsx');
   for (const part of ['createDemonActors(', '<EliteGuard', '<WardenAttacks']) expect(drones, part).toContain(part);
-  for (const part of ['<CombatTarget />', '<EliteHud />', 'data-testid="battle-hud"']) expect(hud, part).toContain(part);
+  for (const panel of [/<CombatTarget\b[^>]*\/>/, /<EliteHud\b[^>]*\/>/]) expect(hud).toMatch(panel);
+  expect(hud).toContain('data-testid="battle-hud"');
   expect(experience).toContain('<BattleHud />'); expect(experience).toContain('ControlsHint'); expect(hint).toContain('<FlightFeel />');
 });
 it('leaves none of the retired sanctuary setting in the player-facing copy', () => {

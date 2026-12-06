@@ -40,14 +40,14 @@ export function keepsTarget(s: ShooterState, player: Vec3, attacker: number, cho
   if (i < 0 || i === attacker || !droneAlive(s.drones, i)) return false;
   return isElite(i) ? banish.armor[i] === 0 || wardenExposed(banish.wardens, i) : banish.wounds[i] >= LAST;
 }
-/** Seconds until the dart passes closest to the angel, or -1 when it is receding or will pass wider than COUNTER.dartMiss. */
-export function dartIntercept(p: Vec3, v: Vec3, player: Vec3) {
+/** Seconds until closest approach, or -1 if the dart is receding or will miss the given radius. */
+export function dartIntercept(p: Vec3, v: Vec3, player: Vec3, radius: number = COUNTER.dartMiss) {
   const rx = player.x - p.x, ry = player.y - p.y, rz = player.z - p.z, vv = v.x * v.x + v.y * v.y + v.z * v.z;
   if (vv <= 0) return -1;
   const t = (rx * v.x + ry * v.y + rz * v.z) / vv;
   if (t <= 0) return -1;
   const mx = rx - v.x * t, my = ry - v.y * t, mz = rz - v.z * t;
-  return mx * mx + my * my + mz * mz <= COUNTER.dartMiss * COUNTER.dartMiss ? t : -1;
+  return mx * mx + my * my + mz * mz <= radius * radius ? t : -1;
 }
 /** Recomputes the window each frame from the live battle: the soonest incoming dart wins over a charge. active: the angel is
  * flying. On the ground the battle stands still and no dive could run, so no window opens there. */

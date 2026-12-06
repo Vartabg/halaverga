@@ -11,20 +11,21 @@ import { crossingCamera } from './crossingCamera';
 import type { WalkSurface } from './crossingSurface';
 import { WALK_END } from './crossingWalk';
 import { stepCrossing, type Crossing, type CrossingInput, type Phase } from './flight';
+import { cueFor, type FlightCue } from './objective';
 import { createWatcherMarker } from './watcherMarker';
 import { warningBeat, type WarningBeat } from './warning';
 import SignalFires from './SignalFires';
 
 type Props = {
   flight: Crossing; input: CrossingInput; marker: RefObject<HTMLDivElement | null>; paused: boolean; reduced: boolean;
-  onReady: () => void; onLoss: () => void; onChange: (phase: Phase, inReach: boolean, beat: WarningBeat) => void;
+  onReady: () => void; onLoss: () => void; onChange: (phase: Phase, inReach: boolean, beat: WarningBeat, cue: FlightCue | null) => void;
 };
 
 function Frame({ flight, input, marker, paused, reduced, onReady, onChange, surface }: Props & { surface: WalkSurface }) {
   const invalidate = useThree(s => s.invalidate);
   const aim = useMemo(crossingCamera, []);
   const mark = useMemo(createWatcherMarker, []);
-  const last = useRef<{ phase?: Phase; inReach?: boolean; beat?: WarningBeat; stopped: boolean }>({ stopped: true });
+  const last = useRef<{ phase?: Phase; inReach?: boolean; beat?: WarningBeat; cue?: FlightCue | null; stopped: boolean }>({ stopped: true });
   const requestedPhase = flight.phase;
   useLayoutEffect(() => { onReady(); invalidate(); }, [onReady, invalidate]);
   useLayoutEffect(() => { invalidate(); }, [requestedPhase, paused, reduced, invalidate]);
@@ -39,9 +40,9 @@ function Frame({ flight, input, marker, paused, reduced, onReady, onChange, surf
       aim(camera, flight, size.width, size.height, reduced, surface);
       mark(marker.current, camera, flight, size.width, size.height);
     }
-    const beat = warningBeat(flight);
-    if (memo.phase !== flight.phase || memo.inReach !== flight.inReach || memo.beat !== beat) onChange(flight.phase, flight.inReach, beat);
-    memo.beat = beat;
+    const beat = warningBeat(flight), cue = cueFor(flight);
+    if (memo.phase !== flight.phase || memo.inReach !== flight.inReach || memo.beat !== beat || memo.cue !== cue) onChange(flight.phase, flight.inReach, beat, cue);
+    memo.beat = beat; memo.cue = cue;
     memo.phase = flight.phase; memo.inReach = flight.inReach; memo.stopped = paused || flight.phase === 'ready';
     if (!memo.stopped && flight.after < WALK_END) invalidate();
   }, -40);
