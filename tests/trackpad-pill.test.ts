@@ -1,26 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { trackpadPill, type PillEnv } from '../src/ui/trackpadPill';
-// The classic trackpad pill (Garo 2026-09-24): the free cursor states its whole mapping in one line; blaster off is 7945430's copy.
-
 const pill = (o: Partial<PillEnv>) => trackpadPill({ steering: 'free', shooter: true, cruising: false, flying: false, ...o });
 const CRUISE = 'MOVE TO STEER · SCROLL FOR SPEED · CLICK TO HOVER';
 
 describe('trackpadPill', () => {
-  it('free cursor, blaster on: cruising, hovering and on the ground', () => {
-    for (const flying of [true, false]) expect(pill({ cruising: true, flying })).toBe(`${CRUISE} · C TO STRIKE`);
-    expect(pill({ flying: true })).toBe('W OR SPACE TO FLY · CLICK A DEMON · DRAG TO LOOK');
-    expect(pill({ flying: false })).toBe('SPACE TO FLY · CLICK A DEMON · DRAG TO LOOK');
+  it('free cursor with combat names Space for takeoff and W for held flight', () => {
+    expect(pill({ flying: false })).toBe('SPACE TO LIFT · CLICK A DEMON · DRAG TO LOOK');
+    expect(pill({ flying: true })).toBe('HOLD W TO FLY · CLICK A DEMON · DRAG TO LOOK');
+    expect(pill({ flying: true, canLand: true })).toBe('HOLD W TO FLY · SPACE TO LAND · CLICK A DEMON');
   });
-  it('free cursor, blaster on, hovering with a surface in reach: Space lands, so only W flies', () => {
-    expect(pill({ flying: true, canLand: true })).toBe('W TO FLY · SPACE TO LAND · CLICK A DEMON · DRAG TO LOOK');
-    expect(pill({ flying: false, canLand: true })).toBe('SPACE TO FLY · CLICK A DEMON · DRAG TO LOOK');
-    expect(pill({ cruising: true, flying: true, canLand: true })).toBe(`${CRUISE} · C TO STRIKE`);
-    expect(pill({ shooter: false, flying: true, canLand: true })).toBe('CLICK TO FLY · DRAG TO LOOK');
-  });
-  it('free cursor, blaster off: the 7945430 lines', () => {
+  it('free cursor with combat off prompts for a held press and release', () => {
     for (const flying of [true, false]) {
-      expect(pill({ shooter: false, cruising: true, flying })).toBe(CRUISE);
-      expect(pill({ shooter: false, flying })).toBe('CLICK TO FLY · DRAG TO LOOK');
+      expect(pill({ shooter: false, cruising: true, flying })).toBe('MOVE TO STEER · SCROLL FOR SPEED · RELEASE TO HOVER');
+      expect(pill({ shooter: false, flying })).toBe('HOLD TO FLY · RIGHT-DRAG TO LOOK');
     }
   });
   it('captured steering keeps its own cruise line, blaster on or off', () => {

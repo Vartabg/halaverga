@@ -1,4 +1,4 @@
-import { finishString } from './flight-support';
+import { approachHost, finishString } from './flight-support';
 import { expect, test } from '@playwright/test';
 
 test('the archangel dives into a live demon and continues the banishment loop', async ({ page }) => {
@@ -8,7 +8,7 @@ test('the archangel dives into a live demon and continues the banishment loop', 
   page.on('response', r => { if (r.ok() && r.url().endsWith('.glb')) models.add(new URL(r.url()).pathname); });
   await page.addInitScript(() => localStorage.setItem('halaverga.controls.keys.v1', 'off'));
   await page.goto('/'); await page.getByRole('button', { name: 'Ascend Mount Hermon' }).click();
-  await page.keyboard.press('Space'); await page.waitForTimeout(600); await page.keyboard.press('Space');
+  await approachHost(page);
   await page.keyboard.down('KeyV');
   const hud = page.getByTestId('battle-hud'), telemetry = page.getByTestId('flight-telemetry');
   let found = false;

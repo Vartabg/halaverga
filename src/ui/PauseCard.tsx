@@ -7,7 +7,7 @@ import { headerBand, readInsets, viewportBox } from './touchInsets';
 import { isStandalone, keepPlaying, leaveGame } from './playSession';
 import LazyControls from './LazyControls';
 import styles from './Experience.module.css';
-type Props = { ready: boolean; onEnter: () => void; note?: string };
+type Props = { ready: boolean; onEnter: () => void; note?: string; gamepad?: boolean };
 // Would the touch cluster fit this screen? The same pure layout the controls use, from the visual viewport and the safe areas.
 function crampedNow(probe: HTMLElement | null): boolean {
   if (!probe || !touchMode()) return false;
@@ -17,7 +17,7 @@ function crampedNow(probe: HTMLElement | null): boolean {
   return computeLayout(box.w, box.h, insets, top, prefs).cramped;
 }
 /** The pause card, the "Leave the game?" card (a back swipe during touch play) and the notes that explain a refused Resume. */
-export default function PauseCard({ ready, onEnter, note = '' }: Props) {
+export default function PauseCard({ ready, onEnter, note = '', gamepad = false }: Props) {
   const leave = useGame(s => s.leavePrompt), zoomNote = useGame(s => s.zoomNote), shooter = useGame(s => s.shooter);
   const tipSeen = useGame(s => s.homeTipSeen);
   const probe = useRef<HTMLDivElement>(null), card = useRef<HTMLElement>(null), go = useRef<HTMLButtonElement>(null), kicker = useId();
@@ -59,7 +59,7 @@ export default function PauseCard({ ready, onEnter, note = '' }: Props) {
     <p id={kicker} className={styles.kicker}>Ascent paused</p>
     <h2>Take your time.</h2>
     {shooter && runtime.shooter.stats.kills > 0 && <p>Demons cast down: {runtime.shooter.stats.kills}</p>}
-    <p className={styles.note} role="status">{note || (zoomNote ? 'Pinch out to normal size, then tap Resume.' : cramped ? 'Screen too short for touch controls. Zoom out or turn the phone.' : '')}</p>
+    <p className={styles.note} role="status">{note || (zoomNote ? 'Pinch out to normal size, then tap Resume.' : cramped ? 'Screen too short for touch controls. Zoom out or turn the phone.' : gamepad ? 'Press A to resume.' : '')}</p>
     <button ref={go} className={styles.primary} autoFocus disabled={!ready} onClick={resume}>{ready ? 'Resume flight' : 'Restoring your angel…'} <span aria-hidden="true">↗</span></button>
     {/* The doors, one list of rows: the vote door (when it works), the Controls row and its tried line come from the chunk below (V4: the vote door is
         right under Resume for players who are asked, after the Controls row for everyone else, and its words cost the landing page nothing). The

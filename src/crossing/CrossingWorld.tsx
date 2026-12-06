@@ -25,16 +25,29 @@ function Frame({ flight, input, marker, paused, reduced, onReady, onChange, surf
   const invalidate = useThree(s => s.invalidate);
   const aim = useMemo(crossingCamera, []);
   const mark = useMemo(createWatcherMarker, []);
+  const stage = useRef<HTMLElement | null>(null);
+  const lastSample = useRef(-1);
   const last = useRef<{ phase?: Phase; inReach?: boolean; beat?: WarningBeat; cue?: FlightCue | null; stopped: boolean }>({ stopped: true });
   const requestedPhase = flight.phase;
   useLayoutEffect(() => { onReady(); invalidate(); }, [onReady, invalidate]);
   useLayoutEffect(() => { invalidate(); }, [requestedPhase, paused, reduced, invalidate]);
-  useFrame(({ camera, size }, delta) => {
+  useFrame(({ camera, size, gl }, delta) => {
     const memo = last.current;
     const launch = flight.phase === 'flight' && memo.phase !== 'flight' && memo.phase !== 'strike';
     if (!paused) {
       stepCrossing(flight, input, memo.stopped || launch ? 0 : delta);
       input.strike = false;
+    }
+    // Expose a sampled pose for input and accessibility playtests without putting motion into React state.
+    if (!stage.current) stage.current = gl.domElement.closest('main');
+    const clock = flight.time + flight.after;
+    if (stage.current && (clock < lastSample.current || clock - lastSample.current >= .05 || memo.phase !== flight.phase)) {
+      const el = stage.current, p = flight.player, v = flight.velocity;
+      el.dataset.position = JSON.stringify([+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)]);
+      el.dataset.heading = flight.yaw.toFixed(3); el.dataset.pitch = flight.pitch.toFixed(3);
+      el.dataset.speed = Math.hypot(v.x, v.y, v.z).toFixed(2);
+      el.dataset.departed = String(flight.departed);
+      lastSample.current = clock;
     }
     if (camera instanceof PerspectiveCamera) {
       aim(camera, flight, size.width, size.height, reduced, surface);

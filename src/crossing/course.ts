@@ -38,6 +38,14 @@ const nearArch = (x: number, z: number) => x >= ARCH.x0 && x <= ARCH.x1 && Math.
 const section = (x: number) => archSection((x - ARCH.x0) / (ARCH.x1 - ARCH.x0));
 const GROUND_CLEARANCE = 2.3, ARCH_CLEARANCE = 1.8;
 
+/** The chase boom can pass underneath the span or shorten before a solid face. */
+export function cameraSpace(x: number, y: number, z: number) {
+  if (y < passGroundAt(x, z) + .45) return false;
+  if (!nearArch(x, z)) return true;
+  const s = section(x);
+  return ((y - s.cy) / (s.ry + .4)) ** 2 + ((z - s.cz) / (s.rz + .4)) ** 2 > 1;
+}
+
 /** Damp an approach to the ground, then slide along the inflated ellipse if the pilot clips the rock span. */
 export function clearRock(p: Vec, v: Vec, folded: boolean) {
   const wing = folded ? FOLDED : SPREAD;

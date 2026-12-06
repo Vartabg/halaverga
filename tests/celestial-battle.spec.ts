@@ -1,3 +1,4 @@
+import { approachHost } from './flight-support';
 import { expect, test, type Page } from '@playwright/test';
 
 const mission = (page: Page) => page.getByRole('complementary', { name: 'Battle objective' });
@@ -63,8 +64,11 @@ for (const viewport of [{ width: 393, height: 852 }, { width: 852, height: 393 }
       await test.info().attach('entry', { body: await page.screenshot(), contentType: 'image/png' });
       await begin.tap(); await expect(mission(page)).toBeVisible();
       await expect(instruction(page)).toHaveText('Hold Fly to take wing');
-      await page.getByRole('button', { name: 'Hold to fly' }).tap();
-      await expect(page.getByTestId('flight-telemetry')).toHaveAttribute('data-flying', 'true');
+      const fly = (await page.getByRole('button', { name: 'Hold to fly' }).boundingBox())!;
+      const touch = await context.newCDPSession(page);
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: fly.x + fly.width / 2, y: fly.y + fly.height / 2 }] });
+      try { await expect(page.getByTestId('flight-telemetry')).toHaveAttribute('data-flying', 'true'); }
+      finally { await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
       await expect(instruction(page)).toHaveText(/Watcher|dart|counter/i);
       await expect(mission(page)).toBeInViewport({ ratio: 1 });
       await test.info().attach('battle', { body: await page.screenshot(), contentType: 'image/png' });
@@ -76,7 +80,7 @@ for (const viewport of [{ width: 393, height: 852 }, { width: 852, height: 393 }
 test('incoming fire breaks a stationary ward, then regroup restores the player and encounter', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Ascend Mount Hermon' }).click();
-  await page.keyboard.press('Space'); await page.waitForTimeout(500); await page.keyboard.press('Space');
+  await approachHost(page);
   await expect(page.getByTestId('flight-telemetry')).toHaveAttribute('data-flying', 'true');
   await expect(instruction(page)).toHaveText('Press C to counter', { timeout: 45000 });
   await expect(page.getByRole('heading', { name: 'Your ward is broken' })).toBeVisible({ timeout: 45000 });

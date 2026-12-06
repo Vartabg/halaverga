@@ -17,7 +17,7 @@ const hint = legend;
 type Layer = (p: Page) => Promise<void>;
 const none = (p: Page) => expect(p.locator('[data-testid=legend], [data-testid=simple-trackpad-hud], [data-testid=flow-hud]')).toHaveCount(0);
 const LAYERS: Record<string, { save: Record<string, unknown>; layer: Layer }> = {
-  cursor: { save: { controlLab: 'standard', desktopMode: 'trackpad', trackpadSteering: 'free' }, layer: async p => { await expect(p.getByTestId('flight-surface')).toHaveAttribute('data-scheme', 'classic'); await expect(hint(p)).toContainText('SPACE TO FLY'); } },
+  cursor: { save: { controlLab: 'standard', desktopMode: 'trackpad', trackpadSteering: 'free' }, layer: async p => { await expect(p.getByTestId('flight-surface')).toHaveAttribute('data-scheme', 'classic'); await expect(hint(p)).toContainText('SPACE TO LIFT'); } },
   'one-finger-keys': { save: { controlLab: 'standard', desktopMode: 'trackpad', trackpadSteering: 'simple' }, layer: p => expect(p.getByTestId('simple-trackpad-hud').or(p.getByTestId('controls-hint')).first()).toBeVisible() }, // the hud steps aside while the blaster's controls hint teaches (SimpleTrackpadHud)
   flow: { save: { controlLab: 'standard', desktopMode: 'trackpad', trackpadSteering: 'flow' }, layer: p => expect(p.getByTestId('flow-hud')).toHaveCount(1) },
   captured: { save: { controlLab: 'standard', desktopMode: 'trackpad', trackpadSteering: 'captured' }, layer: p => expect(hint(p)).toContainText('CLICK TO FLY') },
@@ -85,16 +85,15 @@ test('the number-keys checkbox gives digits to flight styles or combat, and the 
   expect(t.errors).toEqual([]); await t.context.close();
 });
 
-test('the sheet by mouse and by keyboard fires no shot, does not pause, stops a cruise and steers nothing while the cursor is over it', async ({ browser }) => {
-  const t = await controlsPage(browser, 'standard', { viewport: DESKTOP }), { page } = t, surface = page.getByTestId('flight-surface');
+test('the sheet by mouse and by keyboard fires no shot, does not pause, cancels held movement and steers nothing while the cursor is over it', async ({ browser }) => {
+  const t = await controlsPage(browser, 'standard', { viewport: DESKTOP }), { page } = t;
   await lift(page);
-  // W from hover starts the free cursor's cruise and keeps it after release (desktop-keyboard.spec).
   await page.mouse.move(720, 380);
-  await page.keyboard.down('KeyW'); await page.waitForTimeout(300); await page.keyboard.up('KeyW');
-  await expect(surface).toHaveAttribute('data-trackpad-active', 'true');
+  await page.keyboard.down('KeyW'); await expect.poll(async () => (await tel(page)).speed).toBeGreaterThan(5);
   const fired = await shots(page);
   await openSheet(page);
-  await expect(surface).toHaveAttribute('data-trackpad-active', 'false'); // opening drops held input and the cruise
+  await expect.poll(async () => (await tel(page)).speed).toBeLessThan(.3);
+  await page.keyboard.up('KeyW');
   await expect(paused(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Pause expedition' })).toBeVisible();
   expect(await shots(page)).toBe(fired);

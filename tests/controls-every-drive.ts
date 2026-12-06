@@ -20,11 +20,11 @@ const STARTS = [{ x: 640, y: 460 }, { x: 760, y: 340 }, { x: 600, y: 380 }, { x:
 export const DRIVES: Record<ControlId, (d: Drive) => Promise<string>> = {
   // ---- phone / touch ----
   async 'one-finger'({ page, finger, view }) {
-    const thumb = at(view, .25, .7), h0 = await heading(page);
+    const thumb = centre((await page.getByRole('button', { name: 'Hold to fly' }).boundingBox())!), h0 = await heading(page);
     await finger.down(thumb);
     await expect.poll(async () => (await tel(page)).flying, { timeout: 2500 }).toBe(true);
     await expect.poll(() => speed(page), { timeout: 2500 }).toBeGreaterThan(5);
-    await finger.drag(at(view, .7, .7), 8); await page.waitForTimeout(600);
+    await finger.drag({ x: thumb.x + (thumb.x < view.width / 2 ? 85 : -85), y: thumb.y }, 8); await page.waitForTimeout(600);
     expect(turned(h0, await heading(page))).toBeGreaterThan(.15);
     await finger.up();
     await expect.poll(() => speed(page), { timeout: 2500 }).toBeLessThan(.5);
@@ -87,18 +87,14 @@ export const DRIVES: Record<ControlId, (d: Drive) => Promise<string>> = {
     await lift(page);
     await page.mouse.move(720, 380);
     const h0 = await heading(page);
-    await page.keyboard.down('KeyW'); await page.waitForTimeout(300); await page.keyboard.up('KeyW');
-    await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'true');
-    await expect.poll(() => speed(page)).toBeGreaterThan(6);
+    await page.keyboard.down('KeyW'); await expect.poll(() => speed(page)).toBeGreaterThan(6);
     await page.mouse.move(1000, 380, { steps: 10 });
     await expect.poll(() => heading(page)).toBeLessThan(h0 - .2);
-    await page.mouse.click(1000, 380); // a click brakes the cruise; the next click, hovering, fires
-    await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'false');
-    await expect.poll(() => speed(page)).toBeLessThan(.3);
+    await page.keyboard.up('KeyW'); await expect.poll(() => speed(page)).toBeLessThan(.3);
     const before = await shots(page);
     await page.mouse.click(1000, 380);
     await expect.poll(() => shots(page), { timeout: 3000 }).toBeGreaterThan(before);
-    return 'W cruised, the cursor steered, a click braked, a click fired';
+    return 'Hold W flew, the cursor steered, release stopped, a click struck';
   },
   async 'one-finger-keys'({ page }) {
     await page.mouse.click(720, 450);

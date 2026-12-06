@@ -26,7 +26,7 @@ export const CONTROL_TYPES: readonly ControlType[] = [
   { id: 'twin-stick', label: 'Twin stick', families: ['touch'], settings: { ...std, touchScheme: 'twin' },
     line: 'Left thumb moves, right thumb looks; buttons rise, descend and aim.' },
   { id: 'cursor', label: 'Cursor', families: ['desktop'], settings: { ...std, desktopMode: 'trackpad', trackpadSteering: 'free' },
-    line: 'Space to fly, then move to steer. Click fires, drag looks.', hint: 'Blaster off: a click starts flying instead.' },
+    line: 'Space lifts. Hold W to fly, move to steer. Click strikes.', hint: 'Combat off: hold the scene to fly.' },
   { id: 'one-finger-keys', label: 'One finger + keys', families: ['desktop'], settings: { ...std, desktopMode: 'trackpad', trackpadSteering: 'simple' },
     line: 'Trackpad or mouse looks, W A S D flies, click fires.', hint: 'Click the scene first to start looking.' },
   { id: 'flow', label: 'Flow', families: ['desktop'], settings: { ...std, desktopMode: 'trackpad', trackpadSteering: 'flow' },

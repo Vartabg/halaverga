@@ -12,7 +12,7 @@ import { useFieldGuide } from './useFieldGuide';
 import { touchMode } from '@/game/pointerMode';
 import { unlockBlasterAudio } from './audioUnlock';
 import { useAudio } from './useAudio';
-import { trackpadPill } from './trackpadPill';
+import { mountainPadHint, trackpadPill } from './trackpadPill';
 import { coarsePointer } from './hintQueue';
 import { labFault } from './labSwitch';
 import { secondFingerTap } from './secondFingerTap';
@@ -43,6 +43,7 @@ const ControlsHint = dynamic(loadHint, { ssr: false, loading: () => null });
 // chunks, fetched only when that profile is on after Begin. A chunk that fails to load leaves the panel out; the controls themselves are not in it.
 const FlowHud = dynamic(() => import('./FlowHud'), { ssr: false, loading: () => null });
 const SimpleTrackpadHud = dynamic(() => import('./SimpleTrackpadHud'), { ssr: false, loading: () => null });
+const MountainPilotPad = dynamic(() => import('./MountainPilotPad'), { ssr: false });
 // Flight settings open only after Begin, so they are a chunk warmed then: settings copy never grows the landing first load.
 const loadPanel = () => import('./TestPanel');
 // The Gesture Lab (Draw, Conduct, Brush) replaces the standard controls only while chosen. Its surface is held in state like the
@@ -61,6 +62,7 @@ const LAB_LOAD_FAILED = 'The Gesture Lab could not load. Standard controls are o
 const TestPanel = dynamic(loadPanel, { ssr: false, loading: () => null });
 export default function Experience() {
   const state = useGame(), [hydrated, setHydrated] = useState(false), [failed, setFailed] = useState(false);
+  const [gamepad, setGamepad] = useState(false);
   const [sceneKey, setSceneKey] = useState(0), [touchReady, setTouchReady] = useState(false);
   const [TouchControls, setTouchControls] = useState<ComponentType | null>(null);
   const [LabControls, setLabControls] = useState<ComponentType<LabProps> | null>(null);
@@ -124,7 +126,7 @@ export default function Experience() {
   };
   const standard = lab === 'standard', playing = state.started && !state.paused, twin = state.touchScheme === 'twin';
   const ready = state.ready && touchReady && (standard || !!LabControls);
-  const pill = standard && trackpadPill({ steering: state.trackpadSteering, shooter: state.shooter, cruising: state.trackpadFlying, flying: state.flying, canLand: state.canLand });
+  const pill = standard && (gamepad ? mountainPadHint(state) : state.desktopMode === 'trackpad' && trackpadPill({ steering: state.trackpadSteering, shooter: state.shooter, cruising: state.trackpadFlying, flying: state.flying, canLand: state.canLand }));
   useMessageClock();
   return <>
     <a className="skip" href="#field-guide" onClick={() => { pause(); state.set({ journal: true }); }}>Skip to text field guide</a>
@@ -151,6 +153,7 @@ export default function Experience() {
       {/* The title, the start card (with the first-visit demo note) and the footer, or the failed world's card (Landing.tsx). */}
       <Landing started={state.started} failed={failed} ready={ready} zoomNote={state.zoomNote} note={guide.note} onEnter={enter} onRetry={retry}><Optional><ControlsEntry part="note" /></Optional></Landing>
       {state.started && <>
+        {standard && !failed && <MountainPilotPad ready={ready} onResume={enter} onActiveChange={setGamepad} />}
         {state.shooter && !failed && <Optional><BattleHud /></Optional>}
         {/* A fresh mount per pause state, as on main: the desktop trackpad hooks keep per-session refs (capture, strokes) that
             must reset on resume. inputEpoch moves only in desktop mode; touch controls re-anchor themselves on rotation. */}
@@ -160,7 +163,7 @@ export default function Experience() {
           {state.tapControls && <TapControls key={state.inputEpoch} />}
           {state.shooter ? <Boundary fallback={<Reticle />} onError={() => shooterFault('hud', null)}><ShooterHud /></Boundary> : <Reticle />}
           {/* The controls lessons and the one hint slot under the top row: one line at a time (hintQueue.pickHint). */}
-          {standard && <Optional><ControlsHint coarse={coarsePointer()} /></Optional>}
+          {standard && <Optional><ControlsHint coarse={coarsePointer()} gamepad={gamepad} /></Optional>}
           <HintSlot />
           <Telemetry />
           {/* Twin touch: the cluster's Rise/Descend replace Lift/Land, so CSS hides this under html[data-input=touch]. */}
@@ -172,9 +175,9 @@ export default function Experience() {
           {standard && state.desktopMode === 'trackpad' && state.trackpadSteering === 'flow' && <Optional><FlowHud /></Optional>}
           {standard && state.desktopMode === 'trackpad' && state.trackpadSteering === 'simple' && <Optional><SimpleTrackpadHud /></Optional>}
           {/* The desktop legend: a control caption, not advice, so it stays at the bottom and steps aside for a limit cue. */}
-          {state.desktopMode === 'trackpad' && pill && !state.limitHint && <div className={styles.legend} data-testid="legend">{pill}</div>}
+          {pill && !state.limitHint && !state.controlsOpen && !state.voteOpen && <div className={styles.legend} data-gamepad={gamepad ? '' : undefined} data-testid="legend">{pill}</div>}
         </>}
-        {state.paused && !state.panel && !guide.Guide && !failed && !state.voteOpen && !state.controlsOpen && <PauseCard ready={ready} onEnter={enter} note={guide.note} />}
+        {state.paused && !state.panel && !guide.Guide && !failed && !state.voteOpen && !state.controlsOpen && <PauseCard ready={ready} onEnter={enter} note={guide.note} gamepad={gamepad} />}
         {!failed && <Optional><VoteLayer onResume={enter} /></Optional>}
       </>}
       <div className="sr-only" aria-live="polite">{state.message}</div>

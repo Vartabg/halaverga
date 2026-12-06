@@ -5,7 +5,7 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { bindAngelClips, blendAngelClip, UPPER_BODY } from '@/world/angelClips';
 import { angelRegalia } from '@/world/angelRegalia';
 import { alignArchangelWings, createArchangelWings, stepArchangelWings } from '@/world/archangelWings';
-import { createPose, sampleClip } from '@/world/clipSampler';
+import { createPose, mixPose, sampleClip } from '@/world/clipSampler';
 import { CUT_CLIPS } from '@/world/cutClips';
 import { FLIGHT } from '@/world/flightClips';
 import { buildSuitRig } from '@/world/suitRig';
@@ -43,11 +43,11 @@ function pilot(asset: GLTF) {
   const rig = buildSuitRig(asset.scene), clips = bindAngelClips(asset.animations), pose = createPose();
   const wings = createArchangelWings(), regalia = angelRegalia(rig.root, rig.joints);
   rig.joints[11].add(wings.root);
-  Object.assign(wings.motion, { flying: true, unfold: 1, glide: .85 });
+  Object.assign(wings.motion, { flying: true, unfold: 1, glide: 0 });
   const metal = new MeshStandardMaterial({ color: '#f3dca2', metalness: .78, roughness: .22, emissive: '#ffba59', emissiveIntensity: .55 });
   const sword = new Mesh(swordGeometry(), metal), fire = new Mesh(flameGeometry(), flameMaterial());
   sword.add(fire); sword.position.copy(SWORD_GRIP); swordGripRotation(sword.quaternion); rig.joints[16].add(sword);
-  return { rig, wings, regalia, clips, pose, fire, contact: contactPose(sword, rig.joints[3], rig.joints[16]), yaw: 0, bank: 0, last: -1, dispose() {
+  return { rig, wings, regalia, clips, pose, cruise: createPose(), fire, contact: contactPose(sword, rig.joints[3], rig.joints[16]), yaw: 0, bank: 0, last: -1, dispose() {
     rig.root.removeFromParent(); regalia.dispose(); wings.dispose(); rig.dispose();
     sword.geometry.dispose(); metal.dispose(); fire.geometry.dispose(); fire.material.dispose();
   } };
@@ -62,22 +62,27 @@ function Pilot({ asset, flight, reduced, paused }: { asset: GLTF; flight: Crossi
   useFrame((_, delta) => {
     const a = who.current;
     if (!a) return;
-    const { player: p, velocity: v, watcher: w, phase } = flight, t = flight.elapsed + flight.after;
+    const { player: p, velocity: v, watcher: w, phase } = flight, t = flight.time + flight.after;
     if (t < a.last || a.last < 0) {
-      a.yaw = a.bank = 0; Object.assign(a.wings.motion, { flying: true, unfold: 1, glide: .85, phase: 0 });
+      a.yaw = flight.yaw; a.bank = 0; Object.assign(a.wings.motion, { flying: true, unfold: 1, glide: 0, phase: 0 });
       a.wings.strikeFold = 0;
     }
     a.last = t;
     const dt = paused ? 0 : Math.min(.08, delta), k = 1 - Math.exp(-dt * 9);
     const striking = phase === 'strike', cutting = striking || phase === 'safe' && flight.after < .48;
     const reaching = striking || phase === 'safe' && flight.after < .11;
-    const yaw = reaching ? Math.atan2(p.x - w.x, p.z - w.z) : Math.atan2(-v.x, Math.max(3, -v.z));
-    a.yaw += Math.atan2(Math.sin(yaw - a.yaw), Math.cos(yaw - a.yaw)) * (reaching ? 1 - Math.exp(-31 * dt) : k);
-    const roll = reduced ? 0 : -.45 * Math.max(-1, Math.min(1, v.x / 13));
+    const yaw = reaching ? Math.atan2(p.x - w.x, p.z - w.z) : flight.yaw;
+    const turn = Math.atan2(Math.sin(yaw - a.yaw), Math.cos(yaw - a.yaw));
+    a.yaw += turn * (reaching ? 1 - Math.exp(-31 * dt) : k);
+    const side = v.x * Math.cos(yaw) - v.z * Math.sin(yaw);
+    const glide = ease(Math.hypot(v.x, v.z) / 15);
+    const roll = reduced ? 0 : Math.max(-.54, Math.min(.54, -side * .026 + turn * glide * 1.45));
     a.bank += (roll - a.bank) * k;
-    const lean = -.91 + Math.max(-.28, Math.min(.30, v.y * .024)) + (cutting ? .49 : 0);
+    const lean = cutting ? -.42 : -.04 - .87 * glide + Math.max(-.28, Math.min(.30, v.y * .024));
     a.rig.root.position.copy(p); a.rig.root.rotation.set(lean, a.yaw, a.bank, 'YXZ');
-    sampleClip(FLIGHT.cruise, reduced ? 0 : t, a.pose);
+    sampleClip(FLIGHT.hover, reduced ? 0 : t, a.pose);
+    sampleClip(FLIGHT.cruise, reduced ? 0 : t, a.cruise);
+    mixPose(a.pose, a.cruise, cutting ? 1 : glide);
     a.rig.joints.forEach((bone, i) => bone.quaternion.fromArray(a.pose, i * 4));
     a.rig.joints[1].rotation.x += .47;
     const cut = CUT_CLIPS[0];

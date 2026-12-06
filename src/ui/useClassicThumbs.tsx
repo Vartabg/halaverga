@@ -77,7 +77,7 @@ export function useClassicThumbs(surface: RefObject<HTMLDivElement | null>) {
     expired();
     if (stale.current.has(e.pointerId)) return;
     // A stale non-primary contact after cancellation/rotation cannot restart flight.
-    if (!controls.contacts.size && !e.isPrimary && !runtime.stick.forward) return;
+    if (!controls.contacts.size && !e.isPrimary && !runtime.flyHeld) return;
     runtime.shooter.input.lookSource = 'touch';
     const drone = droneAt(e);
     e.currentTarget.setPointerCapture(e.pointerId);

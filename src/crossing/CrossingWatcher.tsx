@@ -48,7 +48,7 @@ export default function CrossingWatcher({ asset, flight, reduced, paused }:
   useFrame(({ camera }, delta) => {
     const a = who.current;
     if (!a) return;
-    const { phase, elapsed, after } = flight, t = elapsed + after, dt = paused ? 0 : Math.min(delta, .1);
+    const { phase, elapsed, after } = flight, t = flight.time + after, dt = paused ? 0 : Math.min(delta, .1);
     const dtPath = .08, lo = Math.max(0, elapsed - dtPath), hi = Math.min(ARRIVAL, elapsed + dtPath);
     watcherAt(lo, a.behind); watcherAt(hi, a.ahead);
     a.ahead.sub(a.behind).multiplyScalar(1 / Math.max(.001, hi - lo));

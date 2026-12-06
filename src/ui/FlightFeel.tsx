@@ -7,7 +7,7 @@ import styles from './FlightFeel.module.css';
 import PhoneFlight from './PhoneFlight';
 import { useTouchCapable } from './useTouchCapable';
 /** Standard controls: release to hover, with an explicit extra brake. No per-frame React state. */
-export default function FlightFeel() {
+export default function FlightFeel({ gamepad }: { gamepad: boolean }) {
   const flying = useGame(s => s.flying), paused = useGame(s => s.paused);
   const capable = useTouchCapable(), classic = useGame(s => s.touchScheme === 'classic');
   const phone = capable && classic;
@@ -30,7 +30,7 @@ export default function FlightFeel() {
   if ((!flying && !phone) || paused) return null;
   return <aside className={styles.panel} aria-label="Flight controls">
     <span data-testid="momentum-readout">{sample.status} · {sample.speed} m/s</span>
-    <div className={styles.actions}>{phone && <PhoneFlight />}<button type="button" onClick={brake} onPointerUp={secondFingerTap(brake)} aria-label="Brake to hover">Brake <kbd>B</kbd></button></div>
-    <small>{phone ? 'Drag to look · release Fly to hover' : 'Dive for speed · release to hover'}</small>
+    <div className={styles.actions}>{phone && <PhoneFlight />}<button type="button" onClick={brake} onPointerUp={secondFingerTap(brake)} aria-label="Brake to hover">Brake{!gamepad && <> <kbd>B</kbd></>}</button></div>
+    <small>{gamepad ? 'Center the left stick to hover' : phone ? 'Drag to look · release Fly to hover' : 'Dive for speed · release to hover'}</small>
   </aside>;
 }

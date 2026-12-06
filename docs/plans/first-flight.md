@@ -6,6 +6,8 @@ Fly Mount Hermon at dawn in the days of Jared. First light catches the snow and 
 
 Free flight supports walking, lift, surge, hover and cancellable assisted landing. The free-cursor trackpad and one-thumb Fly control are the desktop and touch defaults. Keep the keyboard, alternative flight controls and player-controlled heading. Use one camera writer per scene. Preserve settings and the safe landing checkpoint across visits. Provide HTML instructions, a textual route, keyboard access, reduced motion and scene recovery. Pause when hidden and clear touches on rotation.
 
+In both default flights the pilot takes wing into a hover. Held movement controls supply thrust and releasing them flares to a stop. In Cloven Arch, flying forward off the ridge starts the Watcher's pursuit. On a standard gamepad the left stick moves, the right stick looks, the bumpers change altitude and X strikes. [Pilot control decision](2026-12-06-pilot-control.md)
+
 Use Next.js, TypeScript, R3F/Three.js WebGL2, Rapier, CSS Modules and Zustand. The flight surface and its collision geometry come from the same authored terrain. Surveyed regional elevations supply the distant ridges. [Terrain provenance](../art/hermon-sky/PROVENANCE.md)
 
 Target 60 fps on iPhone 15-class Safari with a stable 30 fps fallback. Record the device, five-minute workload, p50 and p95 frame times and stalls. Check landing cancellation, rotation, pause, keyboard, VoiceOver, zoom, reduced motion and contrast. Report physical iPhone and browser-emulation results separately.

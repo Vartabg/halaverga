@@ -1,5 +1,5 @@
 import { advanceVelocity, moving, type Intent, type Vec } from './motion';
-import { runtime } from './runtime';
+import { directFlight, runtime } from './runtime';
 import { momentumVelocity } from './momentumFlight';
 import { flightFeel } from './flightFeel';
 import { gesture } from './gesture/bus';
@@ -21,11 +21,11 @@ export function pilotVelocity(v: Vec, intent: Intent, yaw: number, pitch: number
   if (flightFeel.brake) cancelStrike();
   const game = useGame.getState();
   // Third-person framing belongs to CameraRig; keep the prior first-person launch assist without adding an orbit or pullback.
-  if (game.camera === 'first' && strike.phase === 1 && !game.reduced && !runtime.thumb.active && !runtime.trackpad.held && !runtime.keyHold.yawSign && !runtime.keyHold.pitchSign)
+  if (game.camera === 'first' && strike.phase === 1 && !game.reduced && !runtime.thumb.active && !runtime.trackpad.held && !runtime.keyHold.yawSign && !runtime.keyHold.pitchSign && !runtime.pad.turn && !runtime.pad.look)
     strikeLook(runtime, runtime.position, strike.aim, dt);
   if (gesture.scheme !== 'off') {
     carve(v, yaw, dt, flying && !runtime.landGoal && !runtime.thumb.active && (live || surge || gesture.live), runtime.poseEpoch);
     return advanceVelocity(v, intent, yaw, pitch, flying, surge, dt);
   }
-  return momentumVelocity(v, intent, yaw, pitch, flying, surge, dt, flightFeel.brake);
+  return momentumVelocity(v, intent, yaw, pitch, flying, surge, dt, flightFeel.brake || !live && !strike.phase && directFlight(game));
 }

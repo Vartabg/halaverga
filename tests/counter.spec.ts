@@ -1,3 +1,4 @@
+import { approachHost } from './flight-support';
 import { expect, test } from '@playwright/test';
 import { counterOnce } from './counter-support';
 // A counter in the real game: hover until a demon winds up its fiery dart, then a strike press counters it in slow
@@ -7,7 +8,7 @@ test('a strike press during a demon wind-up counters it in slow motion', async (
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto('/');
   await page.getByRole('button', { name: 'Ascend Mount Hermon' }).click();
-  await page.keyboard.press('Space'); await page.waitForTimeout(500); await page.keyboard.press('Space');
+  await approachHost(page);
   const hud = page.getByTestId('battle-hud');
   await expect(page.getByTestId('counter-prompt')).toBeVisible({ timeout: 45000 });
   const ward = await hud.getAttribute('data-ward');

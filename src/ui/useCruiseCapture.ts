@@ -21,7 +21,7 @@ export function useCruiseCapture(surface: RefObject<HTMLDivElement | null>) {
     } else if (useGame.getState().trackpadSteering === 'flow') {
       runtime.trackpad.captureFailed = true;
       useGame.setState({ message: 'Flow could not capture the pointer. Click the scene to retry, or use free cursor controls.' });
-    } else useGame.setState({ trackpadSteering: 'free', message: 'Captured steering is unavailable. Free cursor steering is ready; click to fly.' });
+    } else useGame.setState({ trackpadSteering: 'free', message: 'Captured steering is unavailable. Space lifts with the free cursor, and holding W flies.' });
   }, [cancel]);
   const activate = useCallback(() => {
     const state = useGame.getState();

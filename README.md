@@ -12,13 +12,14 @@ The local Playwright configuration uses system Chrome on macOS, never Chrome for
 
 ## Flight controls
 
-In The Cloven Arch, steer with the arrow keys, WASD or a thumb drag. At close range, press Space or C, tap, or release a steering drag to strike. Both endings offer a replay and the text account.
+In The Cloven Arch, take wing into a hover and fly forward when you are ready to start the rescue. Hold WASD to move, R/F to climb or descend, and the arrows to look. On touch, hold the open sky to fly and drag to turn or pitch. Release to hover. Press Space or C, tap Strike, or press X on a standard gamepad when the Watcher is in reach. Both endings offer a replay and the text account.
 
 ### Free flight
 
-- On a trackpad, the free cursor steers and an edge hold keeps turning. Scroll with two fingers for speed. Space lifts or starts a cruise with combat enabled. Click while stopped to command a strike, drag to look, and choose Land when aiming at a nearby level surface.
-- On the keyboard, use WASD to move, the arrows to look, R/F to rise or descend, B to brake and Shift to surge. Escape pauses. E opens a nearby tablet. Click or press C for each sword cut and hold V to shield.
+- On a trackpad, Space lifts and holding W flies. Move the cursor to steer and release W to hover. Click a demon to strike or drag to look. With combat off, hold the open scene to fly, scroll for speed while held and right-drag to look.
+- On the keyboard, hold WASD to move, the arrows to look and R/F to rise or descend. Space lifts or lands, B brakes and Shift toggles surge. Escape pauses. E opens a nearby tablet. Click or press C for each sword cut and hold V to shield.
 - On touch, drag the scene to look. Hold Fly to travel, drag the held button to steer and release to hover. Tap a demon to strike again or switch targets. Twin stick, left-handed controls, button sizing and tap controls are available through Controls and Flight settings.
+- On a standard gamepad, A lifts or lands, the left stick moves and the right stick looks. RB rises, LB descends, X strikes and LT holds the shield. Menu pauses and A resumes.
 - The Field guide explains the flight styles, offers a text route and lets you read the source tablets. Switching away pauses the game. A safe landing and flight preferences are saved locally.
 
 ## Controls demo and vote

@@ -1,5 +1,44 @@
 import { expect, test } from '@playwright/test';
 import { CLASSIC, seed } from './shooter-browser';
+test('a one-thumb Fly cancellation before the next step leaves the angel on the ground', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
+  try {
+    const page = await context.newPage(); await seed(page, CLASSIC); await page.goto('/');
+    await page.getByRole('button', { name: 'Ascend Mount Hermon' }).tap();
+    const fly = page.getByRole('button', { name: 'Hold to fly', exact: true });
+    const flight = page.getByTestId('flight-telemetry');
+    await fly.evaluate(button => {
+      document.addEventListener('pointerdown', event => {
+        button.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: event.pointerId, pointerType: 'touch' }));
+      }, { once: true });
+    });
+    const b = (await fly.boundingBox())!;
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, x: b.x + b.width / 2, y: b.y + b.height / 2 }] });
+    await page.waitForTimeout(750);
+    await expect(flight).toHaveAttribute('data-flying', 'false');
+    await expect(flight).toHaveAttribute('data-speed', '0.00');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+  } finally { await context.close(); }
+});
+test('the phone look surface and a held walk key do not request takeoff together', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
+  try {
+    const page = await context.newPage(); await seed(page, CLASSIC); await page.goto('/?shooter=0');
+    await page.getByRole('button', { name: 'Ascend Mount Hermon' }).tap();
+    const flight = page.getByTestId('flight-telemetry');
+    const cdp = await context.newCDPSession(page);
+    const finger = { id: 1, x: 190, y: 390 };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [finger] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...finger, x: 240 }] });
+    await expect.poll(() => flight.getAttribute('data-heading').then(Number)).toBeLessThan(-.08);
+    await page.keyboard.down('KeyW');
+    await expect.poll(() => flight.getAttribute('data-speed').then(Number)).toBeGreaterThan(.5);
+    await expect(flight).toHaveAttribute('data-flying', 'false');
+    await page.keyboard.up('KeyW');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } finally { await context.close(); }
+});
 for (const viewport of [{ width: 393, height: 852 }, { width: 852, height: 393 }]) {
   test(`held phone flight releases on interruption at ${viewport.width}x${viewport.height}`, async ({ browser }) => {
     const context = await browser.newContext({ viewport, isMobile: true, hasTouch: true });

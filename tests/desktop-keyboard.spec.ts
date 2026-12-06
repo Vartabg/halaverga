@@ -1,61 +1,50 @@
 import { expect, test, type Page } from '@playwright/test';
-import { begin, shots, speed, telemetry } from './shooter-browser';
-// The default desktop profile (free cursor, blaster on) with the keyboard alone: Space lifts into the cruise the old click started,
-// the starting W press is that click (no stacked thrust while held), and Space brakes to hover so a keyboard player can stop.
-test.use({ viewport: { width: 1440, height: 900 }, hasTouch: false, isMobile: false });
-const scene = (p: Page) => p.getByTestId('flight-surface');
-const active = (p: Page) => scene(p).getAttribute('data-trackpad-active');
-async function hoverStill(page: Page) {
-  await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'false');
-  await expect(telemetry(page)).toHaveAttribute('data-flying', 'true');
-  await expect.poll(() => speed(page), { timeout: 4000 }).toBeLessThan(.3);
-}
+import { begin, heading, resume, speed, telemetry } from './shooter-browser';
 
-test('keys only, default profile: Space lifts and cruises, Space brakes, W holds move and walk as before', async ({ page }) => {
-  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+test.use({ viewport: { width: 1440, height: 900 }, hasTouch: false, isMobile: false });
+const position = async (page: Page) => JSON.parse((await telemetry(page).getAttribute('data-position'))!) as number[];
+const drift = (a: number[], b: number[]) => Math.hypot(...a.map((v, i) => v - b[i]));
+const atRest = (page: Page) => expect.poll(() => speed(page), { timeout: 2500 }).toBeLessThan(.3);
+
+test('Space lifts the default flight vertically and the pilot can turn in place', async ({ page }) => {
   await begin(page);
-  // On the ground W walks (7945430) and stops on release.
   await page.keyboard.down('KeyW'); await expect.poll(() => speed(page)).toBeGreaterThan(.5);
   await expect(telemetry(page)).toHaveAttribute('data-flying', 'false');
-  await page.keyboard.up('KeyW'); await expect.poll(() => speed(page)).toBeLessThan(.5);
-  // Space: lift and cruise at the saved cruise speed.
+  await page.keyboard.up('KeyW'); await atRest(page);
+  const ground = await position(page);
   await page.keyboard.press('Space');
-  await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'true');
   await expect(telemetry(page)).toHaveAttribute('data-flying', 'true');
-  await expect.poll(() => speed(page)).toBeGreaterThan(6);
-  // Space again, no surface in reach: brake to hover, no shot. (With a surface in reach Space lands, as at 7945430.)
-  const fired = await shots(page);
-  const landable = await page.getByText('SURFACE IN REACH · LAND').isVisible();
-  test.skip(landable, 'a surface came into reach on the first cruise; Space would land here');
-  await page.keyboard.press('Space');
-  await hoverStill(page);
-  expect(await shots(page)).toBe(fired);
-  // Strafe keys still move while hovering, and stop on release.
-  await page.keyboard.down('KeyD'); await expect.poll(() => speed(page)).toBeGreaterThan(1);
-  await page.keyboard.up('KeyD'); await expect.poll(() => speed(page), { timeout: 4000 }).toBeLessThan(.5);
-  expect(await active(page)).toBe('false');
-  expect(errors).toEqual([]);
+  await expect.poll(async () => (await position(page))[1]).toBeGreaterThan(ground[1] + 1);
+  await atRest(page);
+  const parked = await position(page), yaw = await heading(page);
+  expect(Math.hypot(parked[0] - ground[0], parked[2] - ground[2])).toBeLessThan(.2);
+  await page.keyboard.down('ArrowRight');
+  await expect.poll(() => heading(page)).toBeLessThan(yaw - .3);
+  await page.keyboard.up('ArrowRight'); await page.waitForTimeout(800);
+  expect(drift(await position(page), parked)).toBeLessThan(.03);
+  await expect(page.getByTestId('flight-surface')).toHaveAttribute('data-trackpad-active', 'false');
 });
 
-test('W held from hover takes off at the cruise speed (about 8 m/s), never stacked thrust, and keeps cruising after release', async ({ page }) => {
-  await begin(page);
-  await page.getByRole('button', { name: 'Lift', exact: true }).click();
+test('W and S move only while held, and a press surviving pause cannot restart flight by repeating', async ({ page }) => {
+  await begin(page); await page.keyboard.press('Space');
   await expect(telemetry(page)).toHaveAttribute('data-flying', 'true');
-  await expect.poll(() => speed(page), { timeout: 4000 }).toBeLessThan(.3);
-  await page.mouse.move(720, 380);
+  await atRest(page);
+  const start = await position(page);
   await page.keyboard.down('KeyW');
-  await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'true');
-  // Hold 1.5 s with auto-repeat (a second keyboard.down sends repeat: true): the speed settles near 8 and never reaches
-  // keyboard + cruise thrust.
-  let peak = 0;
-  for (let i = 0; i < 10; i++) { await page.keyboard.down('KeyW'); await page.waitForTimeout(150); peak = Math.max(peak, await speed(page)); }
-  expect(peak).toBeGreaterThan(6); expect(peak).toBeLessThan(10);
-  await page.keyboard.up('KeyW'); await page.waitForTimeout(600);
-  expect(await active(page)).toBe('true');
-  const after = await speed(page);
-  expect(after).toBeGreaterThan(6); expect(after).toBeLessThan(10);
-  // A second, fresh W press while cruising adds thrust exactly as it did at 7945430.
-  await page.keyboard.down('KeyW'); await expect.poll(() => speed(page)).toBeGreaterThan(11); await page.keyboard.up('KeyW');
+  await expect.poll(async () => (await position(page))[2]).toBeLessThan(start[2] - 2);
+  await page.keyboard.up('KeyW'); await atRest(page);
+  const forward = await position(page);
+  await page.waitForTimeout(650); expect(drift(await position(page), forward)).toBeLessThan(.03);
+  await page.keyboard.down('KeyS');
+  await expect.poll(async () => (await position(page))[2]).toBeGreaterThan(forward[2] + 2);
+  await page.keyboard.press('Escape');
+  await resume(page); await atRest(page);
+  const parked = await position(page);
+  await page.keyboard.down('KeyS'); // auto-repeat: the original KeyS down is still held
+  await page.waitForTimeout(750); expect(drift(await position(page), parked)).toBeLessThan(.03);
+  await page.keyboard.up('KeyS');
+  await page.keyboard.down('KeyS'); await expect.poll(() => speed(page)).toBeGreaterThan(2);
+  await page.keyboard.up('KeyS'); await atRest(page);
 });
 
 test('a touch laptop driven by its mouse keeps selection and zoom (touch-only guards follow the live pointer)', async ({ browser }) => {

@@ -4,7 +4,7 @@ import { useThree } from '@react-three/fiber';
 import { Vector3 } from 'three';
 import { useGame, persistGame } from './store';
 import { timeScale } from './slowMotion';
-import { runtime, readIntent, clearInput, arrowLook } from './runtime';
+import { runtime, readIntent, clearInput, arrowLook, cursorSteers, directFlight, freeCursor, padLook } from './runtime';
 import { boundMovement, flightTarget, landingVelocity, moving, setVec, START, FOOT } from './motion';
 import { presentation } from './presentation';
 import { applyEdgeTurns, thumbTurn } from './edgeTurn';
@@ -30,6 +30,7 @@ export default function Player() {
   const { world, rapier } = useRapier(), { camera } = useThree();
   const controller = useRef<ReturnType<typeof world.createCharacterController> | null>(null);
   const tick = useRef(0), liftTime = useRef(0), savedTime = useRef(0);
+  const heldTakeoff = useRef(false);
   const brakeEpoch = useRef(runtime.trackpad.brakeEpoch);
   const safety = useRef<FlightSafety | null>(null), warmup = useRef(0), landingStall = useRef(0);
   const paused = useGame(s => s.paused);
@@ -71,16 +72,15 @@ export default function Player() {
       clearInput(true); cancelStrike(); runtime.reset = false; runtime.yaw = 0; runtime.pitch = -.12; runtime.poseEpoch++; liftTime.current = 0; resetLimitSteer();
       useGame.setState({ flying: false, landing: false, checkpoint: START }); persistGame(); return;
     }
-    // Held Descend: start the landing before the intent is read, so its sink is already dropped this step.
     if (touchLandStep({ world, rapier, collider: col, safe, position: current, flying: state.flying })) landingStall.current = 0;
-    // Held Descend stopped short by the clearance assist (last step's result): land beside the obstacle, or say there is no landing.
     if (touchBlockedStep({ world, rapier, collider: col, safe, position: current, flying: state.flying, clearance: runtime.clearance.active,
       vy: runtime.velocity.y, dt })) landingStall.current = 0;
-    // The lab scheme steps first (its request, lift or land, and its turn rates), so readIntent sees this step's gesture intent.
     const p = b.translation(); gesture.reduced = state.reduced; gestureBefore(look, p, gctx, runtime);
-    const intent = readIntent();
-    const k = runtime.keys, pointerFlight = runtime.thumb.active || runtime.trackpad.active;
-    applyEdgeTurns(look, state); // cursor and twin look rest (edgeTurn.ts)
+    const intent = readIntent(), movingNow = moving(intent), direct = directFlight(state);
+    const k = runtime.keys, trackpadThrust = runtime.trackpad.active && state.trackpadSteering !== 'simple';
+    const heldLift = runtime.flyHeld || freeCursor(state) && runtime.trackpad.active;
+    if (heldTakeoff.current && !heldLift) { heldTakeoff.current = false; liftTime.current = 0; }
+    applyEdgeTurns(look, state, runtime, runtime.trackpad.active || cursorSteers(state));
     thumbTurn(look); // classic one thumb: main 7945430's edge hold, 1.5 rad/s, direct (Garo 2026-09-26)
     // Blaster on: arrows get a fine first step and the ADS gain (arrowLook). Off: main's exact lines, bit for bit.
     if (state.shooter) arrowLook(look);
@@ -88,35 +88,36 @@ export default function Player() {
       runtime.yaw += (Number(k.has('ArrowLeft')) - Number(k.has('ArrowRight'))) * look * 1.5;
       runtime.pitch = Math.max(-1.3, Math.min(1.25, runtime.pitch + (Number(k.has('ArrowUp')) - Number(k.has('ArrowDown'))) * look * 1.2));
     }
-    // A new Draw stroke also cancels a landing: Draw steers by velocity, which the intent does not show.
-    if (runtime.landGoal && (moving(intent) || (gesture.live && gesture.velocityOn))) { runtime.landGoal = null; useGame.setState({ landing: false }); }
+    padLook(look);
+    if (runtime.landGoal && (movingNow || (gesture.live && gesture.velocityOn))) { runtime.landGoal = null; useGame.setState({ landing: false }); }
     let flying = state.flying;
     if (strike.phase && !flying) runtime.lift = true; // a sword strike from the ground takes off first (strike.ts)
-    if (runtime.lift || (pointerFlight && moving(intent) && !flying)) {
+    if (runtime.lift || (!flying && (heldLift || trackpadThrust && movingNow))) {
+      const explicitLift = runtime.lift;
       runtime.lift = false;
-      if (!flying) { flying = true; liftTime.current = moving(intent) ? .4 : .24; runtime.velocity.y = 6; useGame.setState({ flying: true }); } // idle: .24 s up, then the flare's 1.5 m, the old 2.9 m lift-off
+      if (!flying) {
+        flying = true; heldTakeoff.current = !explicitLift && heldLift;
+        liftTime.current = direct || !movingNow ? .24 : .4;
+        runtime.velocity.y = 6; useGame.setState({ flying: true });
+      }
       else if (runtime.landGoal) { runtime.landGoal = null; useGame.setState({ landing: false }); }
       else if (runtime.landTarget) { runtime.landGoal = runtime.landTarget.clone().add(new Vector3(0, FOOT, 0)); landingStall.current = 0; clearGesture(); useGame.setState({ landing: true }); }
       else useGame.setState({ message: 'Aim at a nearby flat rooftop or terrace to land.' });
     }
-    // PR #12: the one-finger 'simple' trackpad profile looks without thrusting; every other gesture still surges.
-    const gestureThrust = runtime.thumb.active && !!(runtime.thumb.throttle || runtime.thumb.strafe) || (runtime.trackpad.active && state.trackpadSteering !== 'simple');
-    // Shooting never touches flight speed: mode 2 (ADS hover) only for a held Q or Aim; firing keeps whatever the flight was doing.
+    const gestureThrust = runtime.thumb.active && !!(runtime.thumb.throttle || runtime.thumb.strafe) || trackpadThrust;
     const mode = state.shooter ? moveMode(runtime.shooter) : 0, surge = runtime.surge || gestureThrust || runtime.stick.boost || gesture.surge;
-    // Limits (plan 2026-09-28): near a wall, the sky, the water or a solid face a pressed suit turns toward open air; the pilot's own turn
-    // wins, and so does the aim (trigger held). Twin touch flies level, so its view pitch is left alone. A drawn (velocity-steered) Lab
-    // stroke flies by velocity, not by heading, so nothing turns there. Any step it does not run drops the latches (limitDrive.ts).
+    // Nearby obstacles can nudge an active flight toward clearance. Neutral default flight holds the pilot's heading.
     const level = levelFlight(state);
-    driveLimits(runtime, { on: flying && !runtime.landGoal && !strike.phase && mode !== 2 && !(gesture.live && gesture.velocityOn), dt, p, v: runtime.velocity, speed: runtime.speed, intent,
+    driveLimits(runtime, { on: flying && !runtime.landGoal && !strike.phase && mode !== 2 && !(gesture.live && gesture.velocityOn) && (!direct || movingNow), dt, p, v: runtime.velocity, speed: runtime.speed, intent,
       surge, level, aiming: state.shooter && runtime.shooter.input.fire, contact: runtime.clearance, scrape, safe });
     // Twin touch flies level: altitude comes only from Rise and Descend, so aiming never climbs or dives (ADS pitch lift included).
     const fp = level ? 0 : runtime.pitch;
     // The branches build on the velocity without last step's lab offset (gestureBase) or hit shove (shoveBase), so neither compounds.
     const vb = shoveBase(runtime.velocity, gestureBase(runtime.velocity, baseScratch));
     let v = runtime.landGoal ? landingVelocity(p, runtime.landGoal)
-      : mode === 2 ? aimVelocity(vb, intent, runtime.yaw, fp, flying, dt)
+      : mode === 2 && (!direct || movingNow) ? aimVelocity(vb, intent, runtime.yaw, fp, flying, dt)
       : pilotVelocity(vb, intent, runtime.yaw, fp, flying, surge, dt);
-    gestureVelocity(v, runtime.landGoal, flying); runtime.flown = moving(intent) || gesture.live && gesture.velocityOn; if (runtime.landGoal) cancelStrike(); else if (flying) strikeStep(v, p, dt, state.reduced, runtime.flown, look);
+    gestureVelocity(v, runtime.landGoal, flying); runtime.flown = movingNow || gesture.live && gesture.velocityOn; if (runtime.landGoal) cancelStrike(); else if (flying) strikeStep(v, p, dt, state.reduced, runtime.flown, look);
     if (liftTime.current > 0) { v.y = 6; liftTime.current -= dt; }
     gestureOffset(v, flying && !runtime.landGoal);
     const from = { ...runtime.velocity }, chosen = { ...v }; shoveStep(v, dt, flying && !runtime.landGoal); // chosen: before the hit shove
@@ -165,7 +166,7 @@ export default function Player() {
     if (!flying && (!c.computedGrounded() && v.y < -5 || next.y < 1.8)) {
       runtime.velocity.y = 0; useGame.setState({ flying: true });
     }
-    if (!flying && c.computedGrounded() && !moving(intent)) {
+    if (!flying && c.computedGrounded() && !movingNow) {
       savedTime.current += dt;
       if (savedTime.current > 2) {
         if (safe.canLand({ ...next, y: next.y - FOOT })) { useGame.setState({ checkpoint: next }); persistGame(); }
@@ -188,7 +189,7 @@ export default function Player() {
       const nearTerminal = terminal !== null;
       runtime.location = locationName(next, terminal);
       const nearGround = flying && probeBelow(world, rapier, col, safe, runtime.position, FOOT + LAND_WINDOW) !== null;
-      useGame.setState({ canLand: !!runtime.landTarget, nearTerminal, nearGround, limitCue: runtime.clearance.cue, limitHint: limitHint(flying ? runtime.clearance.cue : '', inputKind(touchMode(), state.trackpadSteering, state.desktopMode)), clearanceActive: runtime.clearance.active });
+      useGame.setState({ canLand: !!runtime.landTarget, nearTerminal, nearGround, limitCue: runtime.clearance.cue, limitHint: limitHint(flying ? runtime.clearance.cue : '', inputKind(touchMode(), state.trackpadSteering, state.desktopMode, runtime.pad.active)), clearanceActive: runtime.clearance.active });
     }
   });
   return <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[spawn.current.x, spawn.current.y, spawn.current.z]}>

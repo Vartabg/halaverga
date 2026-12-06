@@ -17,8 +17,8 @@ const slew = (level: number, target: number, dt: number) => {
   const step = dt / EDGE.easeS;
   return level + Math.max(-step, Math.min(step, target - level));
 };
-export function applyEdgeTurns(dt: number, g: EdgePrefs, rt = runtime): void {
-  const tp = rt.trackpad, source = tp.active ? 2 : 0;
+export function applyEdgeTurns(dt: number, g: EdgePrefs, rt = runtime, cursor = rt.trackpad.active): void {
+  const tp = rt.trackpad, source = cursor ? 2 : 0;
   if (source !== lv.source) { lv.source = source; lv.turn = 0; lv.pitch = 0; }
   let turn = 0, pitch = 0;
   if (source === 2) {

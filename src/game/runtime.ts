@@ -6,10 +6,12 @@ import { aimGain, createShooter, engaged, resetShooterInput, releaseFire } from 
 import { clearGesture, gesture } from './gesture/bus';
 import type { LimitCue } from './limitCue';
 import { gestureIntent, type GestureIntentOut } from './gesture/applyGesture';
+import { touchMode } from './pointerMode';
+import { SHIELD } from './commands';
 // The landing page imports this module, so vectors stay plain objects and three.js is imported for types only; a value import would load the 3D bundle with the page.
 export const runtime = {
   position: { ...START }, velocity: { x: 0, y: 0, z: 0 },
-  yaw: 0, pitch: -0.12, surge: false, lift: false, reset: false,
+  yaw: 0, pitch: -0.12, surge: false, lift: false, flyHeld: false, reset: false,
   poseEpoch: 0, cameraDistance: 0,
   turn: { lateral: 0, guard: 0 },
   clearance: { active: false, cue: '' as LimitCue, point: { x: 0, y: 0, z: 0 }, normal: { x: 0, y: 1, z: 0 } },
@@ -20,6 +22,7 @@ export const runtime = {
     capture: 'idle' as CaptureState, held: false, selectedSpeed: 0, brakeEpoch: 0, brakedAt: -Infinity, cancelEpoch: 0, captureFailed: false },
   flowPractice: { step: 'idle' as 'idle' | 'look' | 'glide' | 'brake' | 'done', yaw: 0, pitch: 0 },
   tap: { forward: 0, strafe: 0, vertical: 0 },
+  pad: { active: false, forward: 0, horizontal: 0, vertical: 0, turn: 0, look: 0 },
   landTarget: null as Vector3 | null, landGoal: null as Vector3 | null,
   /** Movement is being asked for this physics step (Player writes it): the view stays on the heading while it is. */
   flown: false,
@@ -45,18 +48,23 @@ function stickVertical() {
 }
 const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
 const labIntent: GestureIntentOut = { forward: 0, strafe: 0, vertical: 0, precise: false };
+type FlightPrefs = Pick<ReturnType<typeof useGame.getState>, 'controlLab' | 'desktopMode' | 'trackpadSteering' | 'touchScheme' | 'flying'>;
+export const freeCursor = (g: FlightPrefs) => g.controlLab === 'standard' && g.desktopMode === 'trackpad' && g.trackpadSteering === 'free' && !touchMode();
+export const cursorSteers = (g: FlightPrefs) => freeCursor(g) && (runtime.trackpad.active || g.flying && runtime.keys.has('KeyW'));
+export const directFlight = (g: FlightPrefs) => g.controlLab === 'standard' && (touchMode() ? g.touchScheme === 'classic'
+  : g.desktopMode === 'mouse' || g.trackpadSteering === 'free' || g.trackpadSteering === 'simple');
 /**
  * Keys, thumbs, sticks, tap pad and trackpad, plus the Gesture Lab's intent (spec 2.8: added only while live or with no landGoal,
  * precise only while live). Any movement from the other sources sets gesture.override, so a lab scheme drops its path or program.
  */
 export function readIntent(): Intent {
-  const k = runtime.keys, st = runtime.stick;
+  const k = runtime.keys, st = runtime.stick, pad = runtime.pad;
   const profile = useGame.getState().trackpadSteering;
   const flow = runtime.trackpad.active && profile === 'flow';
   const cruise = runtime.trackpad.active && profile !== 'simple';
-  const forward = Number(k.has('KeyW')) - Number(k.has('KeyS')) + runtime.thumb.throttle + (flow ? runtime.trackpad.selectedSpeed / SPEED.surge : cruise ? runtime.trackpad.throttle : 0) + runtime.tap.forward + st.forward;
-  const strafe = Number(k.has('KeyD')) - Number(k.has('KeyA')) + runtime.thumb.strafe + runtime.tap.strafe + st.strafe;
-  const vertical = Number(k.has('KeyR')) - Number(k.has('KeyF')) + runtime.tap.vertical + stickVertical();
+  const forward = Number(k.has('KeyW')) - Number(k.has('KeyS')) + runtime.thumb.throttle + (flow ? runtime.trackpad.selectedSpeed / SPEED.surge : cruise ? runtime.trackpad.throttle : 0) + runtime.tap.forward + st.forward + Number(runtime.flyHeld) + pad.forward;
+  const strafe = Number(k.has('KeyD')) - Number(k.has('KeyA')) + runtime.thumb.strafe + runtime.tap.strafe + st.strafe + pad.horizontal;
+  const vertical = Number(k.has('KeyR')) - Number(k.has('KeyF')) + runtime.tap.vertical + stickVertical() + pad.vertical;
   const base: Intent = { forward: clamp1(forward), strafe: clamp1(strafe), vertical: clamp1(vertical), ...(flow ? { precise: true as const } : {}) };
   gesture.override = moving(base);
   const g = gestureIntent(runtime.landGoal, labIntent);
@@ -83,13 +91,23 @@ export function arrowLook(dt: number) {
   if (sy) h.yaw += dt;
   if (sp) h.pitch += dt;
 }
+export function padLook(dt: number) {
+  const { turn, look } = runtime.pad;
+  runtime.yaw -= turn * dt * 1.5;
+  runtime.pitch = Math.max(-1.3, Math.min(1.25, runtime.pitch + look * dt * 1.2));
+}
+const releasePad = () => {
+  const pad = runtime.pad;
+  pad.forward = pad.horizontal = pad.vertical = pad.turn = pad.look = 0;
+  runtime.shooter.input.shield &= ~SHIELD.pad;
+};
 export function clearInput(stop = false, keepShooter = false) {
   // The lab's aimed burst ends too (trackAimed drops its state once 'gesture' no longer holds the trigger).
   releaseFire(runtime.shooter, 'gesture'); clearGesture();
   if (!keepShooter) resetShooterInput(runtime.shooter);
-  runtime.keys.clear(); clearKeyHold(); releaseThumb(); stopTrackpad(); zeroStick();
+  runtime.keys.clear(); clearKeyHold(); releaseThumb(); stopTrackpad(); zeroStick(); releasePad();
   runtime.tap = { forward: 0, strafe: 0, vertical: 0 };
-  runtime.surge = false; runtime.lift = false; runtime.landGoal = null; runtime.touchEpoch++;
+  runtime.surge = false; runtime.lift = false; runtime.flyHeld = false; runtime.landGoal = null; runtime.touchEpoch++;
   useGame.setState({ landing: false });
   if (stop) setVec(runtime.velocity, 0, 0, 0);
 }
@@ -103,9 +121,9 @@ function zeroStick() {
  * state and a landing in progress stay; only a manual touch Fire is released (an auto-fire hold is auto-fire's to drop).
  */
 export function releaseHeldInput() {
-  runtime.keys.clear(); clearKeyHold(); releaseThumb(); zeroStick();
+  runtime.keys.clear(); clearKeyHold(); releaseThumb(); zeroStick(); releasePad();
   runtime.tap = { forward: 0, strafe: 0, vertical: 0 };
-  runtime.surge = false; runtime.lift = false;
+  runtime.surge = false; runtime.lift = false; runtime.flyHeld = false;
   const s = runtime.shooter;
   if (s.input.fireSource === 'touch' && !s.input.auto) releaseFire(s, 'touch');
   releaseFire(s, 'gesture'); clearGesture();
@@ -119,6 +137,7 @@ export function releaseHeldInput() {
  */
 export function releaseKeys() {
   runtime.keys.clear(); clearKeyHold(); runtime.surge = false;
+  if (!runtime.trackpad.active) clearCursorEdges();
   const s = runtime.shooter;
   if (s.input.fireSource === 'keys') releaseFire(s, 'keys');
 }
@@ -146,6 +165,9 @@ export function exitOwnPointerLock() {
   if (typeof document !== 'undefined' && document.pointerLockElement) document.exitPointerLock();
 }
 export const unlockExpected = () => performance.now() < runtime.trackpad.unlockUntil;
+export function clearCursorEdges() {
+  Object.assign(runtime.trackpad, { edgeTurn: 0, edgePitch: 0, edgeAge: 0, outside: 0, outsideAge: 0 });
+}
 export function stopTrackpad() {
   runtime.trackpad.cancelEpoch++;
   if (runtime.trackpad.capture !== 'idle') runtime.trackpad.brakeEpoch++;

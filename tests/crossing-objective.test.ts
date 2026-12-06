@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ARRIVAL } from '../src/crossing/course';
-import { createCrossing, launchCrossing, stepCrossing, type Crossing, type CrossingInput } from '../src/crossing/flight';
+import { createCrossing, idleCrossingInput, launchCrossing, stepCrossing, type Crossing, type CrossingInput } from '../src/crossing/flight';
 import { cueFor, type FlightCue } from '../src/crossing/objective';
 
-const neutral: CrossingInput = { horizontal: 0, vertical: 0, strike: false };
+const idle = idleCrossingInput();
+const straight = { ...idle, forward: 1 };
 function launched() {
   const flight = createCrossing();
   launchCrossing(flight);
@@ -14,16 +15,16 @@ function steer(flight: Crossing, input: CrossingInput, seconds: number, hz: numb
 }
 
 function follow(cue: FlightCue | null): CrossingInput {
-  if (cue === 'hollow') return { horizontal: -1, vertical: -1, strike: false };
+  if (cue === 'hollow') return { ...straight, horizontal: -1, vertical: -1 };
   const horizontal = cue?.includes('left') ? -1 : cue?.includes('right') ? 1 : 0;
   const vertical = cue?.includes('dive') ? -1 : cue?.includes('climb') ? 1 : 0;
-  return { horizontal, vertical, strike: cue === 'strike' };
+  return { ...straight, horizontal, vertical, strike: cue === 'strike' };
 }
 
 // Read the instruction six times a second so that success cannot depend on reacting in a single frame.
 function flyByCue(flight: Crossing, hz: number) {
   const seen = new Set<FlightCue | null>();
-  let input = neutral;
+  let input = idle;
   for (let frame = 0; frame <= (ARRIVAL + 1) * hz; frame++) {
     const cue = cueFor(flight);
     expect(cue === 'strike').toBe(flight.inReach);
@@ -44,7 +45,7 @@ describe.each([30, 120])('maneuvers at %i Hz', hz => {
   });
   it('recognizes an early right bank and holds the high approach', () => {
     const flight = launched();
-    steer(flight, { ...neutral, horizontal: 1 }, .35, hz);
+    steer(flight, { ...straight, horizontal: 1 }, .65, hz);
     const seen = flyByCue(flight, hz);
     expect(seen.has('right')).toBe(true);
     expect(seen.has('hold-high')).toBe(true);
@@ -53,20 +54,20 @@ describe.each([30, 120])('maneuvers at %i Hz', hz => {
   });
   it('gives a straight-flying pilot a reachable second opportunity', () => {
     const flight = launched();
-    steer(flight, neutral, 4.7, hz);
+    steer(flight, straight, 4.7, hz);
     expect(cueFor(flight)).toBe('right');
     flyByCue(flight, hz);
     expect(flight.phase).toBe('safe');
   });
   it('lets a missed low line escape and resets the maneuver on retry', () => {
     const flight = launched();
-    steer(flight, { horizontal: -1, vertical: -1, strike: false }, 1.4, hz);
-    steer(flight, neutral, 4.1, hz);
+    steer(flight, { ...straight, horizontal: -1, vertical: -1 }, 1.75, hz);
+    steer(flight, straight, 4.5, hz);
     expect(cueFor(flight)).toBe('follow');
-    steer(flight, { ...neutral, strike: true }, ARRIVAL, hz);
+    steer(flight, { ...straight, strike: true }, ARRIVAL, hz);
     expect(flight.phase).toBe('late');
     expect(cueFor(flight)).toBeNull();
     launchCrossing(flight);
-    expect(cueFor(flight)).toBe('hollow');
+    expect(cueFor(flight)).toBe('depart');
   });
 });

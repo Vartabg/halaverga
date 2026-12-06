@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { settingsCurrent, pickControl, resumeFromCard, openSettings, closeAndResume } from './lab-browser';
 import { readFile } from 'node:fs/promises';
+const hold = async (page: Page) => { await page.mouse.move(720, 500); await page.mouse.down(); };
 const surface = (p: Page) => p.getByTestId('flight-surface');
 const speed = async (p: Page) => Number(await p.getByTestId('flight-telemetry').getAttribute('data-speed'));
 async function begin(page: Page, steering = 'captured', camera = 'third', extra: Record<string, unknown> = {}) {
@@ -28,13 +29,17 @@ for (const camera of ['first', 'third']) test(`captured trackpad cruises, steers
   expect(await settingsCurrent(page)).toBe('captured');
   await pickControl(page, 'Cursor');
   await resumeFromCard(page);
-  await page.mouse.click(720, 500); await expect.poll(() => speed(page)).toBeGreaterThan(7);
+  await hold(page); await expect.poll(() => speed(page)).toBeGreaterThan(7); await page.mouse.up();
   expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();
   expect(errors).toEqual([]);
 });
 test('momentum is ignored and recent edge turns stop; classic and reverse settings persist', async ({ page }) => {
   // Since 2026-09-25 (controls version 5) edge holds keep turning by default (tests/trackpad.spec.ts); this checks the opt-out.
-  await begin(page, 'free', 'third', { controlsVersion: 5, sustainedEdges: false }); await page.mouse.click(720, 500); await expect.poll(() => speed(page)).toBeGreaterThan(7);
+  await begin(page, 'free', 'third', { controlsVersion: 5, sustainedEdges: false });
+  // Level the flight before checking a speed that would otherwise gain energy in a dive.
+  await page.mouse.move(720, 500); await page.mouse.down({ button: 'right' });
+  await page.mouse.move(720, 460); await page.mouse.up({ button: 'right' });
+  await hold(page); await expect.poll(() => speed(page)).toBeGreaterThan(7);
   await surface(page).evaluate(el => {
     const e = new WheelEvent('wheel', { deltaY: -500, bubbles: true, cancelable: true });
     Object.defineProperty(e, 'momentum', { value: true }); el.dispatchEvent(e);
@@ -43,23 +48,23 @@ test('momentum is ignored and recent edge turns stop; classic and reverse settin
   await page.mouse.move(1430, 500, { steps: 10 }); await page.waitForTimeout(600);
   const heading = await page.getByTestId('flight-telemetry').getAttribute('data-heading');
   await page.waitForTimeout(700); expect(await page.getByTestId('flight-telemetry').getAttribute('data-heading')).toBe(heading);
-  await openSettings(page);
+  await page.mouse.up(); await openSettings(page);
   await page.getByLabel('Expressive hero poses').uncheck(); await page.getByLabel('Reverse scroll direction').check();
-  await page.getByLabel('Starting cruise speed (m/s)').fill('12');
+  await page.getByLabel('Starting pointer speed with combat off (m/s)').fill('12');
   await closeAndResume(page);
-  await page.mouse.click(720, 500); await expect.poll(() => speed(page)).toBeGreaterThan(11);
-  await page.mouse.wheel(0, -80); await expect.poll(() => speed(page)).toBeLessThan(10);
+  await expect(page.getByTestId('flight-telemetry')).toHaveAttribute('data-speed', '0.00');
+  await hold(page); await expect.poll(() => speed(page)).toBeGreaterThan(10); await page.mouse.up();
   await page.reload(); await page.getByRole('button', { name: 'Ascend Mount Hermon' }).click();
   await openSettings(page);
   await expect(page.getByLabel('Expressive hero poses')).not.toBeChecked();
   await expect(page.getByLabel('Reverse scroll direction')).toBeChecked();
-  await expect(page.getByLabel('Starting cruise speed (m/s)')).toHaveValue('12');
+  await expect(page.getByLabel('Starting pointer speed with combat off (m/s)')).toHaveValue('12');
 });
 test('capture rejection provides free steering and an unexpected capture loss pauses', async ({ page }) => {
   await begin(page); await page.evaluate(() => { const el = document.querySelector<HTMLElement>('[data-testid="flight-surface"]')!; el.requestPointerLock = () => Promise.reject(new Error('Unavailable')); });
   await page.mouse.click(720, 500);
   await expect(page.getByText('Captured steering is unavailable.', { exact: false }).first()).toBeVisible();
-  await page.mouse.click(720, 500); await expect.poll(() => speed(page)).toBeGreaterThan(7);
+  await hold(page); await expect.poll(() => speed(page)).toBeGreaterThan(7); await page.mouse.up();
   await openSettings(page); await pickControl(page, 'Captured');
   await resumeFromCard(page); await page.mouse.click(720, 500);
   await expect.poll(() => page.evaluate(() => !!document.pointerLockElement)).toBe(true);

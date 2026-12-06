@@ -105,10 +105,10 @@ const noHintFor = async (p: Page, ms: number) => {
 };
 test('free profile: no controls hint; the pill states the mapping', async ({ page }) => {
   const errors = errorsOf(page); await begin(page, '/?trackpad=free'); const before = await saved(page);
-  await expect(pill(page)).toHaveText('SPACE TO FLY · CLICK A DEMON · DRAG TO LOOK');
+  await expect(pill(page)).toHaveText('SPACE TO LIFT · CLICK A DEMON · DRAG TO LOOK');
   await noHintFor(page, 3000);
   await page.getByRole('button', { name: 'Lift', exact: true }).click();
-  await expect(pill(page)).toHaveText('W OR SPACE TO FLY · CLICK A DEMON · DRAG TO LOOK');
+  await expect(pill(page)).toHaveText('HOLD W TO FLY · CLICK A DEMON · DRAG TO LOOK');
   await expect(hint(page)).toHaveCount(0);
   // A checkpoint save may write the default progress for the first time; nothing here advances it.
   const none = { touch: 0, simple: 0, mouse: 0 };
@@ -118,13 +118,13 @@ test('free profile: no controls hint; the pill states the mapping', async ({ pag
 
 test('free profile, blaster off: the classic pill', async ({ page }) => {
   await begin(page, '/?trackpad=free&shooter=0');
-  await expect(pill(page)).toHaveText('CLICK TO FLY · DRAG TO LOOK');
+  await expect(pill(page)).toHaveText('HOLD TO FLY · RIGHT-DRAG TO LOOK');
 });
 
 test('free profile at 325x928: the pill stays inside the viewport with no horizontal scroll', async ({ page }) => {
   await page.setViewportSize({ width: 325, height: 928 }); await begin(page, '/?trackpad=free');
-  for (const text of ['SPACE TO FLY · CLICK A DEMON · DRAG TO LOOK', 'W OR SPACE TO FLY · CLICK A DEMON · DRAG TO LOOK']) {
-    if (text.startsWith('W')) await page.getByRole('button', { name: 'Lift', exact: true }).click();
+  for (const text of ['SPACE TO LIFT · CLICK A DEMON · DRAG TO LOOK', 'HOLD W TO FLY · CLICK A DEMON · DRAG TO LOOK']) {
+    if (text.startsWith('HOLD')) await page.getByRole('button', { name: 'Lift', exact: true }).click();
     await expect(pill(page)).toHaveText(text);
     const box = (await pill(page).boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(16); expect(box.x + box.width).toBeLessThanOrEqual(325 - 16);

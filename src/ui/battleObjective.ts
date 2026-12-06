@@ -33,17 +33,18 @@ function dartSource() {
 }
 
 export function battleObjective(focus: CombatFocus, warden: WardenReadout) {
-  const game = useGame.getState(), touch = touchMode();
+  const game = useGame.getState(), pad = runtime.pad.active, touch = touchMode();
+  const press = pad ? 'Press X' : touch ? 'Tap Strike' : 'Press C';
   if (battle.status === 'victory') return action('victory', 'The pass is clear. Fly on.', -1);
   if (!game.flying) {
     const lift = game.controlLab !== 'standard' ? 'Use Lift to take wing'
       : game.touchScheme === 'twin' ? 'Use Lift off to take wing' : 'Hold Fly to take wing';
-    return action('takeoff', touch ? lift : 'Press Space to take wing', -1);
+    return action('takeoff', pad ? 'Press A to take wing' : touch ? lift : 'Press Space to take wing', -1);
   }
-  if (warden.visible && warden.incoming) return action('shield', touch ? 'Hold shield now' : 'Hold V to raise your shield', warden.i);
+  if (warden.visible && warden.incoming) return action('shield', pad ? 'Hold LT to raise your shield' : touch ? 'Hold shield now' : 'Hold V to raise your shield', warden.i);
   const attacker = counterState.attacker;
   if (attacker >= 0 && attacker !== counterState.pending && banish.guardTime[attacker] <= 0 && canDive(runtime.shooter, runtime.position, attacker))
-    return action('counter', touch ? 'Tap Strike to counter' : 'Press C to counter', counterState.attacker);
+    return action('counter', press + ' to counter', counterState.attacker);
   if (warden.visible && warden.defending) {
     const text = warden.move === WA.rush ? 'Dodge sideways out of the rush'
       : warden.move === WA.fan ? 'Hover in the gap between the darts'
@@ -62,7 +63,6 @@ export function battleObjective(focus: CombatFocus, warden: WardenReadout) {
   }
 
   const i = focus.target;
-  const press = touch ? 'Tap Strike' : 'Press C';
   if (isElite(i)) {
     if (banish.wardens.open[i] > 0 && banish.wardens.pending !== i) return action('opening', press + ' while its guard is open');
     if (banish.armor[i] === 1) return action('bait', 'Dodge its next attack to open its guard');

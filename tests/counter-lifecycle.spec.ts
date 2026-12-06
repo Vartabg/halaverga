@@ -1,3 +1,4 @@
+import { approachHost } from './flight-support';
 import { expect, test, type Page } from '@playwright/test';
 import { counterOnce } from './counter-support';
 import { closeAndResume, openSettings } from './lab-browser';
@@ -14,7 +15,7 @@ test('pausing after a counter and switching the fight off returns flight to norm
   test.setTimeout(150000);
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto('/'); await page.getByRole('button', { name: 'Ascend Mount Hermon' }).click();
-  await page.keyboard.press('Space'); await page.waitForTimeout(500); await page.keyboard.press('Space');
+  await approachHost(page);
   await counterOnce(page);
   await page.keyboard.press('Escape'); // pause while the slow motion is still on
   await openSettings(page); // today's pause card and settings dialog (lab-browser.ts)

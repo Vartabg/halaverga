@@ -10,7 +10,7 @@ export default function PhoneFlight() {
     if (!hold.current && !pulse.current) return;
     hold.current = null;
     if (pulse.current) clearTimeout(pulse.current);
-    pulse.current = null; runtime.stick.forward = 0; button.current?.removeAttribute('data-held');
+    pulse.current = null; runtime.flyHeld = false; button.current?.removeAttribute('data-held');
   }, []);
   useEffect(() => {
     addEventListener('blur', release); addEventListener('resize', release);
@@ -18,11 +18,11 @@ export default function PhoneFlight() {
   }, [release]);
   const fly = () => {
     const g = useGame.getState(); if (!g.started || g.paused) return false;
-    runtime.stick.forward = 1; if (!g.flying) runtime.lift = true;
+    runtime.flyHeld = true;
     runtime.shooter.input.lookSource = 'touch'; return true;
   };
   const down = (e: PointerEvent<HTMLButtonElement>) => {
-    if (hold.current || !fly()) return;
+    if (e.button !== 0 || hold.current || !fly()) return;
     e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId);
     hold.current = { id: e.pointerId, epoch: runtime.touchEpoch, x: e.clientX, y: e.clientY };
     e.currentTarget.setAttribute('data-held', '');

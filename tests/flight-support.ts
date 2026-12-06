@@ -1,5 +1,18 @@
 import { expect, type Page } from '@playwright/test';
 type Point = [number, number, number];
+/** Approach the host deliberately, then release movement and let the pilot flare to a hover. */
+export async function approachHost(page: Page) {
+  const telemetry = page.getByTestId('flight-telemetry');
+  await page.keyboard.press('Space');
+  await expect(telemetry).toHaveAttribute('data-flying', 'true');
+  const z = async () => (JSON.parse((await telemetry.getAttribute('data-position'))!) as Point)[2];
+  const start = await z();
+  await page.keyboard.down('KeyW');
+  try { await expect.poll(async () => start - await z()).toBeGreaterThan(5); }
+  finally { await page.keyboard.up('KeyW'); }
+  await expect.poll(async () => Number(await telemetry.getAttribute('data-speed'))).toBeLessThan(.5);
+}
+
 export async function flyTo(page: Page, destination: Point, radius = 5) {
   const t = page.getByTestId('flight-telemetry');
   await page.keyboard.down('KeyW');

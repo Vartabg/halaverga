@@ -3,6 +3,7 @@ import type { WalkSurface } from './crossingSurface';
 import { clamp01, ease, travelerAt } from './crossingWalk';
 import type { Crossing, Phase } from './flight';
 import { passGroundAt } from './passGround';
+import { cameraSpace } from './course';
 import { frameCampReply } from './signalSites';
 
 export function crossingCamera() {
@@ -44,12 +45,23 @@ export function crossingCamera() {
       // Leave the answering fire and the people in open space beside the outcome panel.
       filmOffset = -.29 * (1 - narrow) * blend * camera.getFilmWidth() * width / height * Math.tan(fov * Math.PI / 360);
     } else {
-      // The shoulder faces up the gorge. Only the pilot's steering contributes to look-ahead.
+      // Orbit with the pilot's nose. Keeping the camera up vector vertical leaves the horizon level in a bank.
       const shoulder = .65 + narrow * .25, boom = 6.35 + narrow * 4.35;
-      eye.set(p.x + shoulder, p.y + 3.25 + narrow * 1.55, p.z + boom);
+      const sin = Math.sin(flight.yaw), cos = Math.cos(flight.yaw);
+      const tilt = Math.sin(flight.pitch), flat = Math.cos(flight.pitch), lift = 3.25 + narrow * 1.55;
+      const back = boom * flat + lift * tilt;
+      eye.set(p.x + cos * shoulder + sin * back, p.y + lift * flat - boom * tilt, p.z - sin * shoulder + cos * back);
       eye.y = Math.max(eye.y, passGroundAt(eye.x, eye.z) + 1.1);
-      aim.set(p.x - 3.1 * narrow + MathUtils.clamp(v.x * .21, -2.4, 2.4),
-        p.y - 2.1 + MathUtils.clamp(v.y * .055, -.55, .55), p.z - 14);
+      const px = eye.x - p.x, py = eye.y - p.y, pz = eye.z - p.z, steps = Math.ceil(Math.hypot(px, py, pz) / .45);
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        if (!cameraSpace(p.x + px * t, p.y + py * t, p.z + pz * t)) {
+          const safe = (i - 1) / steps;
+          eye.set(p.x + px * safe, p.y + py * safe, p.z + pz * safe); break;
+        }
+      }
+      const side = -3.1 * narrow + MathUtils.clamp((v.x * cos - v.z * sin) * .15, -1.8, 1.8);
+      aim.set(p.x + cos * side - sin * flat * 14, p.y - 2.1 + tilt * 14, p.z - sin * side - cos * flat * 14);
     }
     if (camera.fov !== fov || camera.filmOffset !== filmOffset) {
       camera.fov = fov; camera.filmOffset = filmOffset; camera.updateProjectionMatrix();

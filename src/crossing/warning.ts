@@ -15,12 +15,13 @@ export const account = {
   reply: 'A second fire answers from the tents. The camp has seen the warning.',
 };
 
-export function warningBeat({ phase, elapsed, after }: Pick<Crossing, 'phase' | 'elapsed' | 'after'>) {
+export function warningBeat({ phase, elapsed, after, departed }: Pick<Crossing, 'phase' | 'elapsed' | 'after' | 'departed'>) {
   if (phase === 'safe') {
     if (after >= VALLEY_REPLY) return 'answered';
     return after >= FIRST_FIRE ? 'lit' : 'carrying';
   }
   if (phase === 'late') return 'hidden';
+  if (!departed) return 'waiting';
   if (phase === 'flight' && elapsed >= WATCHER_TURN && elapsed < WATCHER_TURN + 1.55) return 'turn';
   if (phase === 'flight' && elapsed < 2) return 'pursuit';
   return 'waiting';

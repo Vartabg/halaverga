@@ -26,7 +26,7 @@ const session: Record<HintSeries, number> = { touch: 0, simple: 0, mouse: 0 };
 const timedOut: Record<HintSeries, number> = { touch: -1, simple: -1, mouse: -1 };
 const isLocked = () => typeof document !== 'undefined' && !!document.pointerLockElement;
 
-export default function ControlsHint({ coarse }: { coarse: boolean }) {
+export default function ControlsHint({ coarse, gamepad }: { coarse: boolean; gamepad: boolean }) {
   const shooter = useGame(s => s.shooter), tapControls = useGame(s => s.tapControls), desktopMode = useGame(s => s.desktopMode),
     steering = useGame(s => s.trackpadSteering), autoFire = useGame(s => s.autoFire), progress = useGame(s => s.hintProgress),
     scheme = useGame(s => s.touchScheme);
@@ -100,5 +100,5 @@ export default function ControlsHint({ coarse }: { coarse: boolean }) {
   // mount and on each change, so the live region exists empty first and the first hint is announced too.
   useEffect(() => { setSaid(text ?? ''); useGame.setState({ coach: text === null ? null : { text, track, step } }); }, [text, track, step]);
   useEffect(() => () => useGame.setState({ coach: null }), []);
-  return <><FlightFeel /><div className="sr-only" aria-live="polite" data-testid="hint-live">{said}</div></>;
+  return <><FlightFeel gamepad={gamepad} /><div className="sr-only" aria-live="polite" data-testid="hint-live">{said}</div></>;
 }

@@ -11,9 +11,9 @@ export function createWatcherMarker() {
     const w = flight.watcher;
     target.set(w.x, w.y + 1, w.z);
     const distance = target.distanceTo(camera.position);
-    if (flight.elapsed < checked || flight.elapsed - checked > .12) {
+    if (flight.time < checked || flight.time - checked > .12) {
       visible = clearApproach(camera.position, target, distance);
-      checked = flight.elapsed;
+      checked = flight.time;
     }
     camera.updateMatrixWorld();
     view.copy(target).applyMatrix4(camera.matrixWorldInverse);

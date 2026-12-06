@@ -19,7 +19,7 @@ it('keeps the demons, their wardens and the battle panels mounted', () => {
   for (const part of ['createDemonActors(', '<EliteGuard', '<WardenAttacks']) expect(drones, part).toContain(part);
   for (const panel of [/<CombatTarget\b[^>]*\/>/, /<EliteHud\b[^>]*\/>/]) expect(hud).toMatch(panel);
   expect(hud).toContain('data-testid="battle-hud"');
-  expect(experience).toContain('<BattleHud />'); expect(experience).toContain('ControlsHint'); expect(hint).toContain('<FlightFeel />');
+  expect(experience).toContain('<BattleHud />'); expect(experience).toContain('ControlsHint'); expect(hint).toMatch(/<FlightFeel\b/);
 });
 it('leaves none of the retired sanctuary setting in the player-facing copy', () => {
   for (const path of ['src/ui/BattleHud.tsx', 'src/ui/EliteHud.tsx', 'src/ui/Landing.tsx', 'src/ui/ShooterSettings.tsx', 'src/app/layout.tsx', 'src/app/manifest.ts', 'src/content/arrival.json'])

@@ -1,4 +1,4 @@
-import { finishString } from './flight-support';
+import { approachHost, finishString } from './flight-support';
 import { expect, test, type Page } from '@playwright/test';
 // War in Heaven, played with the keyboard (docs/research/combat-texts.md): hold V for the shield, find a demon under the reticle,
 // rebuke it and keep pressing C (the next step: rebuke or sword, bind once it is down, then cast) until the abyss takes it.
@@ -11,7 +11,7 @@ test('rebuke, sword, bind and cast banish a demon while the shield holds', async
   await page.addInitScript(() => localStorage.setItem('halaverga.controls.keys.v1', 'off'));
   await page.goto('/');
   await page.getByRole('button', { name: 'Ascend Mount Hermon' }).click();
-  await page.keyboard.press('Space'); await page.waitForTimeout(600); await page.keyboard.press('Space');
+  await approachHost(page);
   await page.keyboard.down('KeyV');
   // Sweep the view until a rebuke lands on a demon under the reticle.
   let found = false;

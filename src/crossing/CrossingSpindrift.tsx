@@ -53,7 +53,7 @@ export default function CrossingSpindrift({ flight, reduced }: { flight: Crossin
   const { geometry, material } = useMemo(scouredSnow, []);
   useEffect(() => () => { geometry.dispose(); material.dispose(); }, [geometry, material]);
   useFrame(({ size, gl }) => {
-    material.uniforms.clock.value = reduced ? 0 : flight.elapsed + flight.after;
+    material.uniforms.clock.value = reduced ? 0 : flight.time + flight.after;
     material.uniforms.pixels.value = size.height * .5 * gl.getPixelRatio();
   });
   return <points name="spindrift rising off the shoulder" geometry={geometry} material={material} frustumCulled={false} dispose={null} />;

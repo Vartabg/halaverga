@@ -7,7 +7,7 @@ import { DAWN_BELT, glslVec3, skyBase, skyDirection } from '@/world/atmospherePa
 import { skyBaseGlsl } from '@/world/skyShader';
 import { crossingCamera } from '@/crossing/crossingCamera';
 import { crossingSurface } from '@/crossing/crossingSurface';
-import { createCrossing, launchCrossing, stepCrossing } from '@/crossing/flight';
+import { createCrossing, idleCrossingInput, launchCrossing, stepCrossing } from '@/crossing/flight';
 import { makePassGround } from '@/crossing/passGeometry';
 import { groundX, groundZ, passGroundAt } from '@/crossing/passGround';
 import { passSnowCover, shoulderAxis } from '@/crossing/passLandforms';
@@ -85,7 +85,7 @@ it.each([30, 120])('adds ground-relative lift over the scoured beds at %i Hz', h
   expect(shoulderLift(24, 36, 69)).toBeGreaterThan(1);
   expect(shoulderLift(-26, 36, 69)).toBe(0);
   expect(shoulderLift(24, 100, 69)).toBe(0);
-  for (const s of [rising, sheltered]) for (let i = 0; i < hz; i++) stepCrossing(s, { horizontal: 0, vertical: 0, strike: false }, 1 / hz);
+  for (const s of [rising, sheltered]) for (let i = 0; i < hz; i++) stepCrossing(s, { ...idleCrossingInput(), forward: 1 }, 1 / hz);
   expect(sheltered.player.y).toBeCloseTo(36, 6);
   expect(rising.player.y - sheltered.player.y).toBeGreaterThan(1.4);
   expect(rising.player.y - sheltered.player.y).toBeLessThan(2.5);

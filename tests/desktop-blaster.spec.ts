@@ -1,8 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openSettings, pauseCard } from './lab-browser';
-import { begin, fov, heading, resume, shots, speed, telemetry } from './shooter-browser';
-// The classic free trackpad (7945430) is the desktop default again, with one blaster change (Garo 2026-09-24): while stopped or on
-// the ground a click fires once on release (however long it is held), a drag only looks, and W (in the air) or Space flies.
+import { begin, heading, resume, shots, speed, telemetry } from './shooter-browser';
 test.use({ viewport: { width: 1440, height: 1000 }, hasTouch: false, isMobile: false });
 const scene = (p: Page) => p.getByTestId('flight-surface');
 const active = (p: Page) => scene(p).getAttribute('data-trackpad-active');
@@ -21,13 +19,15 @@ async function lift(page: Page) {
   await page.waitForTimeout(600); await expect.poll(() => speed(page)).toBeLessThan(.3);
 }
 
-test('fresh page: free is saved as v5, clicks fire once on the ground and in hover, a long still press fires once, nothing locks, the cursor shows', async ({ page }) => {
+test('fresh page: free is saved, clicks fire once on the ground and in hover, a long still press fires once, nothing locks, the cursor shows', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(() => document.addEventListener('pointerlockchange', () => {
     if (document.pointerLockElement) (window as unknown as { locked: boolean }).locked = true;
   }));
   await begin(page);
   await expect(scene(page)).toHaveAttribute('data-hover-fire', 'true'); expect(await cursor(page)).not.toBe('none');
+  // A press toward a reachable demon deliberately dives and takes off from the ground.
+  await page.keyboard.down('ArrowUp'); await page.waitForTimeout(1250); await page.keyboard.up('ArrowUp');
   await page.mouse.click(720, 500); await settle(page);
   expect(await shots(page)).toBe(1); expect(await active(page)).toBe('false');
   await expect(telemetry(page)).toHaveAttribute('data-flying', 'false'); expect(await speed(page)).toBeLessThan(.3);
@@ -72,58 +72,19 @@ test('drags only look: a quick drag, a slow start and a drag after a still pause
   }
 });
 
-test('starting flight by key never jumps the view: W from hover, and again with the pointer on the Land button', async ({ page }) => {
-  await begin(page); await lift(page);
-  await page.mouse.move(200, 500); await settle(page);
-  let before = await heading(page);
-  await page.keyboard.press('KeyW'); await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'true');
-  await page.mouse.move(205, 500); await settle(page);
-  expect(await turned(page, before)).toBeLessThan(.05);
-  // Turn-360 (2026-09-25): over a HUD button the cruise keeps going and steering (it no longer counts as leaving the scene).
-  await page.getByRole('button', { name: /^(Land|Lift|Cancel landing)$/ }).hover();
-  await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'true');
-  // Space brakes to a hover; W then starts the cruise with the pointer still on the button, and the view does not jump.
-  await page.keyboard.press('Space');
-  await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'false'); await settle(page);
-  before = await heading(page);
-  await page.keyboard.press('KeyW');
-  await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'true'); await settle(page);
-  expect(await turned(page, before)).toBeLessThan(.05);
-});
-
-test('W from hover cruises: pointer steers, scroll sets speed, C fires on, Q aims, a click brakes without a shot', async ({ page }) => {
-  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+test('held W moves, the cursor steers, and W release returns to hover', async ({ page }) => {
   await begin(page); await lift(page); await page.mouse.move(720, 500);
-  await page.keyboard.down('KeyW'); await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'true');
-  await page.keyboard.up('KeyW'); await page.waitForTimeout(400);
-  await expect.poll(() => speed(page)).toBeGreaterThan(7);
-  await expect(scene(page)).toHaveAttribute('data-hover-fire', 'false');
   const before = await heading(page);
-  await page.mouse.move(820, 500, { steps: 5 }); await expect.poll(() => turned(page, before)).toBeGreaterThan(.1);
-  await page.mouse.move(720, 500, { steps: 5 });
-  await page.mouse.wheel(0, -100); await expect.poll(() => speed(page)).toBeGreaterThan(10);
-  await page.keyboard.down('KeyC'); await expect.poll(() => shots(page)).toBeGreaterThan(2);
-  expect(await active(page)).toBe('true'); await page.keyboard.up('KeyC');
-  const hip = await fov(page);
-  await page.keyboard.down('KeyQ'); await expect.poll(() => fov(page)).toBeLessThan(hip - 5); await page.keyboard.up('KeyQ');
-  await page.waitForTimeout(250); const settled = await shots(page);
-  await page.mouse.click(720, 500);
-  await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'false');
-  await expect.poll(() => speed(page)).toBeLessThan(.3);
-  await expect(scene(page)).toHaveAttribute('data-hover-fire', 'true');
-  await page.waitForTimeout(400); expect(await shots(page)).toBe(settled);
-  expect(errors).toEqual([]);
-});
-
-test('on the ground W walks and Space lifts off into a cruise', async ({ page }) => {
-  await begin(page); await page.mouse.move(720, 500);
-  await page.keyboard.down('KeyW'); await expect.poll(() => speed(page)).toBeGreaterThan(.5);
-  await expect(telemetry(page)).toHaveAttribute('data-flying', 'false'); expect(await active(page)).toBe('false');
-  await page.keyboard.up('KeyW'); await expect.poll(() => speed(page)).toBeLessThan(.5);
-  await page.keyboard.press('Space');
-  await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'true');
-  await expect(telemetry(page)).toHaveAttribute('data-flying', 'true');
+  await page.keyboard.down('KeyW');
   await expect.poll(() => speed(page)).toBeGreaterThan(7);
+  await page.mouse.move(820, 500, { steps: 5 });
+  await expect.poll(() => turned(page, before)).toBeGreaterThan(.1);
+  await page.keyboard.up('KeyW');
+  await expect.poll(() => speed(page), { timeout: 2500 }).toBeLessThan(.3);
+  const parked = await heading(page);
+  await page.mouse.move(720, 500, { steps: 5 }); await page.waitForTimeout(450);
+  expect(await turned(page, parked)).toBeLessThan(.03);
+  await expect(scene(page)).toHaveAttribute('data-hover-fire', 'true');
 });
 
 test('closing Flight settings by × or Escape returns to the pause card; Resume then keeps Space for flight', async ({ page }) => {
@@ -134,7 +95,8 @@ test('closing Flight settings by × or Escape returns to the pause card; Resume 
   await expect(pauseCard(page)).toBeVisible(); await expect(playing).toHaveCount(0); // closing never resumes
   await resume(page);
   await page.keyboard.press('Space');
-  await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'true'); await expect(dialog).toHaveCount(0);
+  await expect(telemetry(page)).toHaveAttribute('data-flying', 'true');
+  await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'false'); await expect(dialog).toHaveCount(0);
   // Back on the terrace (the reset waits for Resume, as the dialog closes onto the pause card), then the Escape close.
   await openSettings(page);
   await page.getByRole('button', { name: 'Return to summit altar' }).click();
@@ -145,15 +107,19 @@ test('closing Flight settings by × or Escape returns to the pause card; Resume 
   await page.keyboard.press('Escape'); await expect(dialog).toHaveCount(0); await expect(pauseCard(page)).toBeVisible();
   await resume(page);
   await page.keyboard.press('Space');
-  await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'true'); await expect(dialog).toHaveCount(0);
+  await expect(telemetry(page)).toHaveAttribute('data-flying', 'true');
+  await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'false'); await expect(dialog).toHaveCount(0);
 });
 
-test('?shooter=0: a ground click lifts and cruises exactly as at 7945430', async ({ page }) => {
+test('?shooter=0: the scene press flies while held and release returns to a still hover', async ({ page }) => {
   await begin(page, '/?shooter=0');
   await expect(scene(page)).toHaveAttribute('data-hover-fire', 'false');
-  await page.mouse.click(720, 500);
+  await page.mouse.move(720, 500); await page.mouse.down();
   await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'true');
   await expect(telemetry(page)).toHaveAttribute('data-flying', 'true');
   await expect.poll(() => speed(page)).toBeGreaterThan(7);
-  await expect(scene(page)).toHaveAttribute('data-hover-fire', 'false');
+  await page.mouse.up(); await expect.poll(() => speed(page)).toBeLessThan(.3);
+  await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'false');
+  const p = await telemetry(page).getAttribute('data-position');
+  await page.waitForTimeout(750); expect(await telemetry(page).getAttribute('data-position')).toBe(p);
 });
