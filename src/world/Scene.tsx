@@ -50,11 +50,12 @@ function ShooterLayer() {
   return shooter ? <Boundary fallback={null} onError={() => shooterFault('render', null)}><Shooter /><Drones /><ShotFx /><ImpactFx />
     <Suspense fallback={null}><ArmCannon /></Suspense></Boundary> : null;
 }
-/** Standard on the classic one thumb, blaster on, touch-capable device: the drone screen history alone (the tap pick reads it).
- *  A desktop that has never shown touch mounts nothing here, so its Standard stays as it was. A failure only leaves it out. */
+/** Standard with the blaster on: mounts the drone screen history for desktop free-cursor aim and touch classic tap-to-blast. */
 function TapTrack() {
-  const on = useGame(s => s.shooter && s.touchScheme === 'classic' && s.controlLab === 'standard'), capable = useTouchCapable();
-  return on && capable ? <Boundary fallback={null} onError={() => {}}><Suspense fallback={null}><GestureTrack /></Suspense></Boundary> : null;
+  const desktopFree = useGame(s => s.shooter && s.controlLab === 'standard' && s.desktopMode === 'trackpad' && s.trackpadSteering === 'free');
+  const touchClassic = useGame(s => s.shooter && s.touchScheme === 'classic' && s.controlLab === 'standard');
+  const capable = useTouchCapable();
+  return (desktopFree || (touchClassic && capable)) ? <Boundary fallback={null} onError={() => {}}><Suspense fallback={null}><GestureTrack /></Suspense></Boundary> : null;
 }
 /** Mounted inside Physics (DrawProbe queries the world). A load or render error returns the session to the standard controls. */
 function LabLayer() {

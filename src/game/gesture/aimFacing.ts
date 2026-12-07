@@ -29,4 +29,4 @@ export function aimFacing(s: Pick<ShooterState, 'aim' | 'targets'>, head: Vec, v
  * to gesture.facing that frame (Brush writes 0 and Draw's follower 1 on every step, after aimedShot set 2); otherwise the scheme's
  * own facing; 0 outside the lab.
  */
-export const labFacing = (): GestureFacing => (gesture.scheme === 'off' ? 0 : aimed.active ? 2 : gesture.facing);
+export const labFacing = (): GestureFacing => (aimed.active ? 2 : gesture.scheme === 'off' ? 0 : gesture.facing);

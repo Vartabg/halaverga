@@ -12,10 +12,10 @@ const START = 'CLICK TO FLY · DRAG TO LOOK';
  */
 export function trackpadPill({ steering, shooter, cruising, flying, canLand = false }: PillEnv): string | null {
   if (steering === 'free') {
-    if (cruising) return shooter ? `${CRUISE} · HOLD C TO FIRE` : CRUISE;
+    if (cruising) return shooter ? 'POINT TO AIM + STEER · CLICK FIRE · RIGHT-CLICK HOVER · SCROLL' : CRUISE;
     if (!shooter) return START;
-    if (flying && canLand) return 'W TO FLY · SPACE TO LAND · CLICK TO FIRE · DRAG TO LOOK';
-    return flying ? 'W OR SPACE TO FLY · CLICK TO FIRE · DRAG TO LOOK' : 'SPACE TO FLY · CLICK TO FIRE · DRAG TO LOOK';
+    if (flying && canLand) return 'CLICK TO FIRE · RIGHT-CLICK FLY · SPACE LAND · RIGHT-DRAG LOOK';
+    return 'CLICK TO FIRE · RIGHT-CLICK FLY · RIGHT-DRAG LOOK';
   }
   if (steering === 'captured') {
     if (!shooter) return cruising ? `${CRUISE} + RELEASE` : START;

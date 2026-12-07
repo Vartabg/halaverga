@@ -47,3 +47,6 @@
    (tapMark.ts sets the variables) and start at the centre. */
 :global(html[data-controls]) .hud,:global(html[data-input=touch][data-touch-blast]) .hud{left:var(--lab-tap-x,50%);top:var(--lab-tap-y,50%)}
 :global(html[data-controls]) .cross,:global(html[data-input=touch][data-touch-blast]) .cross{display:none}
+/* Desktop Cursor mode (free + blaster): the reticle and hit marker follow the live mouse/trackball pointer. */
+:global(html[data-cursor-aim]:not([data-input=touch])) .hud{left:var(--lab-tap-x,50%);top:var(--lab-tap-y,50%)}
+:global(html[data-cursor-aim]:not([data-input=touch]) [data-testid="flight-surface"]){cursor:crosshair}
