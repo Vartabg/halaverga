@@ -29,6 +29,9 @@ test('the Hermon entry, accessible source distinction and battle objective agree
   await page.keyboard.press('Space');
   await expect(page.getByTestId('flight-telemetry')).toHaveAttribute('data-flying', 'true');
   await expect(action).toHaveText(/Press C to strike the marked Watcher/);
+  // Garo 2026-11-17: the screen was flooded with text, so the key legend and the old coaching line stay gone beside the one action line.
+  await expect(page.getByLabel('Combat strokes')).toHaveCount(0);
+  await expect(page.getByTestId('next-move')).toHaveCount(0);
   await expect(page.getByTestId('combat-target')).toBeVisible();
   await page.keyboard.press('KeyB');
   await page.keyboard.down('KeyV');

@@ -62,11 +62,11 @@ export default function BattleHud() {
       onClick={e => { e.stopPropagation(); unlockBlasterAudio(); requestCommand(runtime.shooter, COMMAND.context); }}>Strike</button>}
     <aside className={styles.mission} data-testid="battle-hud" data-combo={readout.combo} data-ward={readout.ward} data-banished={readout.kills} data-status={readout.status} data-banish-fx={readout.fx} data-modes={readout.modes} data-armor={readout.armor} data-counters={readout.counters} aria-label="Battle objective">
       <strong role="status" aria-atomic="true" data-action={objective.kind} data-testid={counter ? 'counter-prompt' : undefined}>{objective.text}</strong>
+      {/* Beside the one action line, only the count and the ward (Garo, 2026-11-17: the screen was flooded with text). */}
       <div className={styles.progress}>
-        <span>{Math.min(BATTLE.goal, readout.kills)} / {BATTLE.goal} cast down</span>
-        {readout.combo > 1 && <span>{readout.combo} hit chain</span>}
+        <span className={styles.count}>{Math.min(BATTLE.goal, readout.kills)} / {BATTLE.goal}</span>
         <span className={styles.ward} role="img" aria-label={`Protective ward: ${readout.ward} of ${BATTLE.ward}`}>
-          <span aria-hidden="true">Ward</span>{[0, 1, 2].map(i => <i key={i} data-lit={readout.ward > i} />)}
+          {[0, 1, 2].map(i => <i key={i} data-lit={readout.ward > i} />)}
         </span>
       </div>
     </aside>

@@ -21,7 +21,9 @@ test('a standard pad flies from the mountain entry and re-arms after pause, a di
   await expect(objective).toHaveText('Press A to take wing');
   await setPad(page, neutral, [0]);
   await expect(flight).toHaveAttribute('data-flying', 'true');
-  await expect(page.getByText('Center the left stick to hover')).toBeVisible();
+  // Buttons only (Garo, 2026-11-17: the screen was flooded with text): no tip under Brake, and no B key beside it on a pad.
+  await expect(page.getByText('Center the left stick to hover')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Brake to hover' }).locator('kbd')).toHaveCount(0);
   await setPad(page, neutral); await still();
 
   await setPad(page, forward);
