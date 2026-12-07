@@ -1,8 +1,7 @@
 'use client';
-import { useId, useRef, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from 'react';
+import { useId, useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import { controlsFor, DEFAULT_CONTROL, idFor, type ControlFamily, type ControlId } from '@/game/controlTypes';
 import { useGame } from '@/game/store';
-import { livePlay, triedIds } from '@/ui/vote/voteTracker';
 import ControlGlyph from './ControlGlyph';
 import { digitIndex } from './controlKeys';
 import { selectControl } from './selectControl';
@@ -15,22 +14,13 @@ export function useCurrentControl(family: ControlFamily): ControlId {
   return idFor({ controlLab, touchScheme, trackpadSteering, desktopMode }, family);
 }
 
-// The play record is module state ticked by the vote layer, so the list looks again once a second while it is on screen.
-const everySecond = (fn: () => void) => { const t = setInterval(fn, 1000); return () => clearInterval(t); };
-/** Ids of this family played for TRIED_S or more (the same numbers the vote reads). */
-export function useTried(family: ControlFamily): ControlId[] {
-  const now = () => triedIds(livePlay(), family).join(',');
-  const s = useSyncExternalStore(everySecond, now, now);
-  return s ? s.split(',') as ControlId[] : [];
-}
-
 const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 export type Picked = { touch: boolean };
 type Props = { family: ControlFamily; name: string; onPicked?: (id: ControlId, how: Picked) => void };
 
 /** Every control of the family as native radios (arrow keys move and select). A touch pick reports touch, so the sheet can close. */
 export default function ControlList({ family, name, onPicked }: Props) {
-  const uid = useId(), current = useCurrentControl(family), tried = useTried(family);
+  const uid = useId(), current = useCurrentControl(family);
   const rows = controlsFor(family), desktop = family === 'desktop';
   const how = useRef(''), inputs = useRef<(HTMLInputElement | null)[]>([]);
   const pick = (id: ControlId) => { const touch = how.current === 'touch'; how.current = ''; selectControl(id, { family }); onPicked?.(id, { touch }); };
@@ -61,7 +51,6 @@ export default function ControlList({ family, name, onPicked }: Props) {
             <b id={`${k}n`}>{c.label}</b>
             <span id={`${k}b`} className={styles.badges}>
               {c.id === DEFAULT_CONTROL[family] && <span className={styles.badge} data-badge="default">Default</span>}
-              {tried.includes(c.id) && <span className={styles.badge} data-badge="tried">Tried</span>}
             </span>
           </span>
           <small id={`${k}d`}>{c.line}</small>

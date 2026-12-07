@@ -1,7 +1,6 @@
 /* The controls picker: header trigger, non-modal sheet, the shared list, the settings section and the demo note. AA: ink #f5f0dc on
    #142d34 (over any scene the 79% pill keeps it above 6:1); checked #1a3029 on lime #d4f197 (about 11:1); muted #becdc7 on #132a30. */
-/* Three columns, the trigger in the middle one: the side columns are equal, so the trigger stays centred and never moves whether the
-   Vote chip (third column, growing away from it) is there or not. Fixed children (the backdrop and the sheet) take no cell. */
+/* The trigger stays centred in the middle column. Fixed children (the backdrop and the sheet) take no cell. */
 .root{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,1fr);align-items:center;column-gap:8px;width:100%;min-width:0;max-width:100%}
 .root>.trigger{grid-column:2}
 .trigger{position:relative;z-index:2;display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;max-width:100%;padding:0 16px;margin:0;
@@ -12,29 +11,11 @@
 .trigger[aria-expanded=true]{background:var(--lime);color:#14120e;font-weight:600}
 .trigger:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
 .trigger[aria-expanded=true]:focus-visible{outline-color:#f0ece0;box-shadow:0 0 0 4px #14120e}
-/* The header Vote chip (44 px, static). Below two tried: outline with `Vote n/2 · s`; from two: lime. Up to 520 px wide (every phone in portrait) the
-   seconds sit under `Vote n/2` and the long label's tail is visually hidden (still in the accessible name), so the chip stays inside the viewport. */
-.chip{position:relative;grid-column:3;justify-self:start;display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;max-width:100%;
-  padding:0 14px;margin:0;border:1px solid #7d786a88;border-radius:2px;background:#111210d4;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:var(--ink);
-  font:13px/1 system-ui,-apple-system,'Segoe UI',Arial,sans-serif;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.chip:hover{background:#252520}
-.chip[data-ready]{background:var(--lime);border-color:var(--lime);color:#14120e;font-weight:600}
-.chip[data-ready]:hover{background:#f5b651}
-.chip:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
-.chip[data-ready]:focus-visible{outline-color:#f0ece0;box-shadow:0 0 0 5px #14120e}
-@media(max-width:520px){
-  .chip{padding:0 10px;font-size:12px}
-  .chipMore{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-  .chipText{display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.1}
-  .chipSecs{font-size:11px}
-  .chipDot{display:none}
-}
 
 /* Full-viewport catcher under the sheet: it takes the presses (and closes on click), so nothing reaches the flight surface. */
 .backdrop{position:fixed;inset:0;z-index:0;background:transparent;touch-action:none;-webkit-tap-highlight-color:transparent}
 /* Under the header (its 44 px row, plus the second row --lab-row on narrow widths), inside the safe areas; the same offsets the other
-   header-anchored bands use. The list scrolls inside the sheet; the footer is sticky, so Done and Vote never scroll away. */
+   header-anchored bands use. The list scrolls inside the sheet; the footer is sticky, so Done never scrolls away. */
 .sheet{--top:calc(max(28px,env(safe-area-inset-top)) + 56px + var(--lab-row,0px));position:fixed;z-index:1;top:var(--top);left:50%;transform:translateX(-50%);
   width:min(420px,calc(100vw - 2 * max(16px,env(safe-area-inset-left),env(safe-area-inset-right))));
   max-height:calc(100vh - var(--top) - max(8px,env(safe-area-inset-bottom)) - 8px);max-height:calc(100dvh - var(--top) - max(8px,env(safe-area-inset-bottom)) - 8px);
@@ -62,7 +43,6 @@
   .foot .buttons{grid-column:2;grid-row:1 / span 2}
   .foot .check{grid-column:1}
 }
-.tried{margin:0;font-size:13px;line-height:1.4;color:var(--muted)}
 .check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:13px}
 .check input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--lime)}
 .buttons{display:flex;gap:8px}
@@ -86,7 +66,6 @@
 .text small{font-size:12px;line-height:1.4;color:var(--muted)}
 .badges{display:inline-flex;gap:4px}
 .badge{padding:1px 6px;border:1px solid currentColor;border-radius:9px;font-size:11px;line-height:1.4;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
-.badge[data-badge=tried]{background:var(--lime);border-color:var(--lime);color:#14120e;font-weight:600}
 /* Key hints only for a fine pointer driving the page (html[data-input=mouse]) on screens wider than 600 px. */
 .kbd{display:none;min-width:16px;padding:1px 4px;border:1px solid currentColor;border-radius:4px;font:inherit;font-size:11px;line-height:1.2;color:var(--muted)}
 @media (pointer:fine) and (min-width:601px){:global(html[data-input=mouse]) .kbd{display:inline-block}}
@@ -107,7 +86,6 @@
 .switch{display:flex;gap:6px;margin:4px 0 8px}
 .switch button{flex:1;min-height:44px;padding:0 10px;border:1px solid #7d786a;border-radius:2px;background:transparent;color:var(--ink);font-size:13px}
 .switch button[aria-pressed=true]{background:var(--lime);border-color:var(--lime);color:#14120e;font-weight:600}
-.section .tried{margin-top:6px}
 .section>details>.action{width:100%;margin-top:8px}
 
 /* The first-visit note in the start card. Landscape phones hide it: the trigger it names only exists after Begin. */
@@ -123,14 +101,11 @@
   .trigger{border-color:CanvasText;background:Canvas;color:ButtonText;forced-color-adjust:none}
   .trigger[aria-expanded=true]{background:Highlight;color:HighlightText}
   .trigger:focus-visible{outline:2px solid Highlight;box-shadow:none}
-  .chip{border-color:ButtonText;background:ButtonFace;color:ButtonText;forced-color-adjust:none}
-  .chip[data-ready]{border-color:Highlight;background:Highlight;color:HighlightText}
-  .chip:focus-visible,.chip[data-ready]:focus-visible{outline:3px solid Highlight;box-shadow:none}
   .sheet,.demo{border-color:CanvasText;background:Canvas;color:CanvasText}
   .foot{background:Canvas;border-top-color:CanvasText}
   .row:has(.radio:checked){border-color:Highlight;background:Canvas}
   .row:has(.radio:focus-visible){outline-color:Highlight}
-  .badge,.badge[data-badge=tried],.kbd{border-color:CanvasText;background:Canvas;color:CanvasText}
+  .badge,.kbd{border-color:CanvasText;background:Canvas;color:CanvasText}
   .action,.switch button,.demo button,.action.primary{border-color:ButtonText;background:ButtonFace;color:ButtonText}
   .switch button[aria-pressed=true]{background:Highlight;color:HighlightText}
   .glyphBase{stroke:CanvasText;opacity:1}.glyphInk{stroke:Highlight}

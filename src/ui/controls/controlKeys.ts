@@ -8,7 +8,7 @@ import { selectControl } from './selectControl';
 
 export type ControlKeyEvent = { code: string; repeat: boolean; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean;
   target: EventTarget | null };
-export type ControlKeyCtx = { started: boolean; panel: boolean; journal: boolean; voteOpen: boolean };
+export type ControlKeyCtx = { started: boolean; panel: boolean; journal: boolean };
 type TargetLike = { tagName?: string; isContentEditable?: boolean; closest?: (sel: string) => unknown };
 
 /** A typing field, an editable element, or anything inside a dialog: the digit belongs there, not to the controls. */
@@ -28,11 +28,11 @@ export function digitIndex(code: string, n: number): number | null {
 }
 
 /**
- * The control a key selects, or null. Desktop only, started, no panel, guide or vote card, not a repeat, no modifier, not a typing
+ * The control a key selects, or null. Desktop only, started, no panel or guide, not a repeat, no modifier, not a typing
  * field or dialog, and the shortcut preference on (`enabled`).
  */
 export function controlKeyFor(e: ControlKeyEvent, ctx: ControlKeyCtx, family: ControlFamily, enabled: boolean): ControlId | null {
-  if (!enabled || family !== 'desktop' || !ctx.started || ctx.panel || ctx.journal || ctx.voteOpen) return null;
+  if (!enabled || family !== 'desktop' || !ctx.started || ctx.panel || ctx.journal) return null;
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return null;
   const list = controlsFor('desktop'), i = digitIndex(e.code, list.length);
   if (i === null || typingTarget(e.target)) return null;
@@ -44,7 +44,7 @@ export function useControlKeys() {
   useEffect(() => {
     const keydown = (e: KeyboardEvent) => {
       const g = useGame.getState(), family = currentFamily();
-      const id = controlKeyFor(e, { started: g.started, panel: g.panel, journal: g.journal, voteOpen: g.voteOpen }, family, keysEnabled());
+      const id = controlKeyFor(e, { started: g.started, panel: g.panel, journal: g.journal }, family, keysEnabled());
       if (!id) return;
       e.preventDefault();
       selectControl(id, { family });

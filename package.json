@@ -9,11 +9,10 @@
     "start": "next start --hostname 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:pg": "vitest run --config vitest.pg.config.ts",
     "test:browser": "playwright test",
     "test:a11y": "playwright test tests/accessibility.spec.ts",
     "audit:prod": "pnpm audit --prod --audit-level=high",
-    "verify": "pnpm typecheck && pnpm test && pnpm build && node scripts/check-first-load.mjs && node scripts/check-vote-build.mjs",
+    "verify": "pnpm typecheck && pnpm test && pnpm build && node scripts/check-first-load.mjs",
     "make:qr": "pnpm dlx qrcode -t svg -w 300 -o public/qr-deployment.svg https://halaverga-flight.vercel.app"
   },
   "dependencies": {

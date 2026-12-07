@@ -220,18 +220,11 @@ describe('persistence', () => {
     hydrateGame();
     expect([useGame.getState().lookAccel, useGame.getState().sustainedEdges, useGame.getState().edgeRest]).toEqual([true, true, true]);
   });
-  it('never saves the vote card state', () => {
-    useGame.setState({ voteOpen: true }); persistGame();
-    expect(JSON.parse(saved[STORAGE])).not.toHaveProperty('voteOpen');
-    expect(PERSISTED_KEYS as readonly string[]).not.toContain('voteOpen');
-    saved[STORAGE] = JSON.stringify({ voteOpen: true }); useGame.setState({ voteOpen: false }); hydrateGame();
-    expect(useGame.getState().voteOpen).toBe(false);
-  });
   it('never saves the runtime-only touch state', () => {
     useGame.setState({ nearGround: true, leavePrompt: true, zoomNote: true });
     persistGame();
     const written = JSON.parse(saved[STORAGE]);
-    for (const key of ['nearGround', 'leavePrompt', 'zoomNote', 'descendBlocked', 'hintVisible', 'landing', 'voteOpen']) expect(written).not.toHaveProperty(key);
+    for (const key of ['nearGround', 'leavePrompt', 'zoomNote', 'descendBlocked', 'hintVisible', 'landing']) expect(written).not.toHaveProperty(key);
     useGame.setState({ nearGround: false, leavePrompt: false, zoomNote: false });
     saved[STORAGE] = JSON.stringify({ ...written, nearGround: true, leavePrompt: true, zoomNote: true });
     hydrateGame();

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { controlById, type ControlFamily } from '@/game/controlTypes';
 import { touchCapable } from '@/game/pointerMode';
 import ControlList, { useCurrentControl } from './ControlList';
-import { KeysToggle, TriedLine } from './ControlsSheet';
+import { KeysToggle } from './ControlsSheet';
 import { useControlFamily } from './useControlFamily';
 import styles from './ControlsPicker.module.css';
 
@@ -16,7 +16,7 @@ const bothInputs = () => touchCapable() && typeof matchMedia === 'function' && m
  * `name` keeps the radio groups apart; 'control-guide' also carries the 'Try every control' heading (so the landing files hold no copy).
  * Collapsed in a details on short screens.
  */
-export default function ControlsSection({ name }: { name: string; vote?: boolean }) {
+export default function ControlsSection({ name }: { name: string }) {
   const followed = useControlFamily(), [chosen, setChosen] = useState<ControlFamily | null>(null), [both, setBoth] = useState(false);
   const [open, setOpen] = useState(() => typeof innerHeight === 'undefined' || innerHeight >= 560);
   useEffect(() => { setBoth(bothInputs()); }, []);
@@ -29,7 +29,6 @@ export default function ControlsSection({ name }: { name: string; vote?: boolean
         {FAMILIES.map(([f, text]) => <button key={f} type="button" aria-pressed={f === family} onClick={() => setChosen(f)}>{text}</button>)}
       </div>}
       <ControlList family={family} name={name} />
-      <TriedLine family={family} voting={false} />
       {family === 'desktop' && <KeysToggle />}
     </details>
   </section>;

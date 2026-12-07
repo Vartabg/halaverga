@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { DESKTOP, DESKTOP_IDS, PHONE_LANDSCAPE, PHONE_PORTRAIT, SIZES, TOUCH_IDS, blockStorage, box, controlId, controlsPage, inside, lift,
-  openSheet, overlaps, paused, playInit, row, rowIds, saved, shots, sheet, tel, trigger } from './controls-browser';
+  openSheet, overlaps, paused, row, rowIds, saved, shots, sheet, tel, trigger } from './controls-browser';
 // The controls picker: header trigger, sheet, digit keys, the demo note (spec sections 3 and 4). System Chrome emulation (touch
 // emulation for the phone rows): it checks wiring, layout and semantics, never how any control feels on a real iPhone or Mac
 // trackpad, and env(safe-area-inset-*) is 0 here, so "inside the safe areas" is only the viewport check. /api/vote and /api/results
@@ -136,14 +136,10 @@ test('no Vote chip in the header and no Vote button inside the controls sheet', 
   expect(t.errors).toEqual([]); await t.context.close();
 });
 
-test('Tried X of N counts controls with 20 s of seeded play, and marks their rows', async ({ browser }) => {
-  const t = await controlsPage(browser, 'standard', { viewport: DESKTOP, init: playInit({ 'desktop:cursor': 30, 'desktop:draw': 20, 'desktop:flow': 19 }) }), { page } = t;
+test('Default badge marks Cursor once and no tried badges render', async ({ browser }) => {
+  const t = await controlsPage(browser, 'standard', { viewport: DESKTOP }), { page } = t;
   await openSheet(page);
-  await expect(sheet(page).getByTestId('controls-tried')).toHaveText('Tried 2 of 8');
-  await expect(sheet(page).locator('[data-badge="tried"]')).toHaveCount(2);
-  await expect(row(page, 'cursor').locator('[data-badge="tried"]')).toHaveCount(1);
-  await expect(row(page, 'draw').locator('[data-badge="tried"]')).toHaveCount(1);
-  await expect(row(page, 'flow').locator('[data-badge="tried"]')).toHaveCount(0);
+  await expect(sheet(page).locator('[data-badge="tried"]')).toHaveCount(0);
   await expect(row(page, 'cursor').locator('[data-badge="default"]')).toHaveText('Default');
   await expect(sheet(page).locator('[data-badge="default"]')).toHaveCount(1);
   expect(t.errors).toEqual([]); await t.context.close();
@@ -170,7 +166,6 @@ for (const v of [PHONE_LANDSCAPE, PHONE_PORTRAIT]) {
     for (const label of ['Cursor', 'Flow', 'Captured', 'Mouse + keys', 'One finger + keys']) await expect(sheet(page).getByText(label, { exact: true })).toHaveCount(0);
     await expect(sheet(page).locator('kbd')).toHaveCount(0);
     await expect(sheet(page).getByRole('checkbox')).toHaveCount(0);
-    await expect(sheet(page).getByTestId('controls-tried')).toHaveText('Tried 0 of 5');
     const s = await box(sheet(page));
     expect(inside(s, v), 'sheet inside the viewport').toBe(true);
     expect(s.width).toBeLessThanOrEqual(v.height < 500 ? 680.5 : 420.5); // a short landscape phone gets the two-column sheet

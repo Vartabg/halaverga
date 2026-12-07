@@ -11,7 +11,7 @@ import { pointerLockChanged } from '../src/ui/useInput';
 const doc: { pointerLockElement: object | null; exitPointerLock: () => void } = { pointerLockElement: null, exitPointerLock: () => {} };
 const setup = (fields: ControlFields) => {
   saveControlFields(fields);
-  useGame.setState({ started: true, paused: false, voteOpen: false, inputEpoch: 0 });
+  useGame.setState({ started: true, paused: false, inputEpoch: 0 });
   runtime.trackpad.unlockUntil = -Infinity;
   doc.pointerLockElement = {};
   doc.exitPointerLock = () => { doc.pointerLockElement = null; };

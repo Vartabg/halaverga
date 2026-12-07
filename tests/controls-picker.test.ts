@@ -11,7 +11,6 @@ vi.mock('@/game/store', async importOriginal => {
 });
 import { controlsFor } from '@/game/controlTypes';
 import { useGame } from '@/game/store';
-import { livePlay } from '@/ui/vote/voteTracker';
 import { controlKeyFor, digitIndex, type ControlKeyCtx, type ControlKeyEvent } from '@/ui/controls/controlKeys';
 import ControlList from '@/ui/controls/ControlList';
 import ControlsEntry from '@/ui/controls/ControlsEntry';
@@ -27,12 +26,11 @@ const rowsOf = (markup: string) => markup.split('<label').slice(1).map(r => r.sp
 const idsOf = (markup: string) => [...markup.matchAll(/data-control="([^"]+)"/g)].map(m => m[1]);
 const noop = () => {};
 
-const fresh = () => useGame.setState({ started: false, paused: false, voteOpen: false, controlLab: 'standard', touchScheme: 'classic',
+const fresh = () => useGame.setState({ started: false, paused: false, controlLab: 'standard', touchScheme: 'classic',
   trackpadSteering: 'free', desktopMode: 'trackpad' });
-const seedPlay = (secs: Record<string, number>) => { const p = livePlay(); for (const k of Object.keys(p.secs)) p.secs[k] = secs[k] ?? 0; };
-afterEach(() => { fresh(); seedPlay({}); });
+afterEach(() => { fresh(); });
 
-const desk: ControlKeyCtx = { started: true, panel: false, journal: false, voteOpen: false };
+const desk: ControlKeyCtx = { started: true, panel: false, journal: false };
 const key = (code: string, over: Partial<ControlKeyEvent> = {}): ControlKeyEvent =>
   ({ code, repeat: false, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, target: null, ...over });
 const el = (tagName: string, extra: Record<string, unknown> = {}) =>
@@ -98,15 +96,6 @@ describe('ControlList (SSR)', () => {
     expect(badged('touch')).toEqual(['one-finger']); expect(badged('desktop')).toEqual(['cursor']);
     expect(html(createElement(ControlList, { family: 'touch', name: 'g' }))).toContain('>Default</span>');
   });
-  it('shows the Tried badge exactly for controls with 20 s of played input in that family', () => {
-    seedPlay({ 'desktop:draw': 25, 'desktop:brush': 20, 'desktop:flow': 19, 'touch:twin-stick': 40 });
-    const tried = (family: 'touch' | 'desktop') => rowsOf(html(createElement(ControlList, { family, name: 'g' })))
-      .filter(r => r.includes('data-badge="tried"')).map(r => /data-control="([^"]+)"/.exec(r)![1]);
-    expect(tried('desktop')).toEqual(['draw', 'brush']);
-    expect(tried('touch')).toEqual(['twin-stick']);
-    seedPlay({});
-    expect(tried('desktop')).toEqual([]);
-  });
   it('gives each row a label, its line, aria-keyshortcuts 1-8 and a kbd hint on desktop only', () => {
     const touch = html(createElement(ControlList, { family: 'touch', name: 'g' })), desktop = html(createElement(ControlList, { family: 'desktop', name: 'g' }));
     expect(touch).not.toContain('<kbd'); expect(touch).not.toContain('aria-keyshortcuts');
@@ -119,31 +108,24 @@ describe('ControlList (SSR)', () => {
 });
 
 describe('ControlsSheet and ControlsSection (SSR)', () => {
-  it('the sheet is a non-modal dialog named Controls with the tried line and Done', () => {
+  it('the sheet is a non-modal dialog named Controls with Done and desktop shortcut toggle', () => {
     const touch = html(createElement(ControlsSheet, { family: 'touch', onClose: noop }));
     expect(touch).toContain('role="dialog"'); expect(touch).toContain('aria-modal="false"');
     expect(touch).toMatch(/aria-labelledby="([^"]+)"/); expect(touch).toContain('>Controls</h2>');
-    expect(touch).toContain('Tried 0 of 5'); expect(touch).toContain('aria-live="polite"');
     expect(touch).not.toContain('controls-vote'); expect(touch).toContain('>Done</button>');
     expect(touch).not.toContain('Number keys 1-8');
     const desktop = html(createElement(ControlsSheet, { family: 'desktop', onClose: noop }));
-    expect(desktop).toContain('Tried 0 of 8'); expect(desktop).toContain('Number keys 1-8 switch controls');
+    expect(desktop).toContain('Number keys 1-8 switch controls');
     expect(desktop).toMatch(/<input[^>]*type="checkbox"[^>]*checked/);
-  });
-  it('Tried X of N counts the seeded play', () => {
-    seedPlay({ 'desktop:cursor': 30, 'desktop:draw': 21, 'desktop:flow': 5 });
-    expect(html(createElement(ControlsSheet, { family: 'desktop', onClose: noop }))).toContain('Tried 2 of 8');
   });
   it('the section carries the Try every control heading only for the field guide, in a details that starts open on the server', () => {
     const guide = html(createElement(ControlsSection, { name: 'control-guide' })), pause = html(createElement(ControlsSection, { name: 'control-pause' }));
     expect(guide).toContain('>Try every control</h3>'); expect(pause).not.toContain('Try every control');
     expect(guide).toMatch(/<details[^>]*open/); expect(guide).toContain('<summary>Controls: Cursor</summary>');
     expect(idsOf(guide)).toEqual(ORDER); expect(guide).toContain('name="control-guide"'); expect(pause).toContain('name="control-pause"');
-    expect(guide).toContain('Tried 0 of 8'); expect(guide).not.toContain('needed to vote');
-    expect(pause).toContain('Tried 0 of 8'); expect(pause).not.toContain('needed to vote');
     expect(guide).toContain('Number keys 1-8 switch controls');
     expect(guide).not.toContain('controls-vote');
-    expect(html(createElement(ControlsSection, { name: 'control-settings', vote: true }))).not.toContain('data-testid="controls-vote"');
+    expect(html(createElement(ControlsSection, { name: 'control-settings' }))).not.toContain('data-testid="controls-vote"');
   });
   it('the entry mounts the note or the trigger, and the trigger part waits for Begin', () => {
     expect(html(createElement(ControlsEntry, { part: 'note' }))).toContain('role="note"');
@@ -165,9 +147,9 @@ describe('controlKeyFor', () => {
   it('ignores 9, 0 and every other key', () => {
     for (const code of ['Digit0', 'Digit9', 'Numpad9', 'KeyW', 'ArrowLeft', 'Space']) expect(controlKeyFor(key(code), desk, 'desktop', true)).toBeNull();
   });
-  it('rejects touch, a game not started, the panel, the guide and the vote card', () => {
+  it('rejects touch, a game not started, the panel and the guide', () => {
     expect(controlKeyFor(key('Digit3'), desk, 'touch', true)).toBeNull();
-    for (const over of [{ started: false }, { panel: true }, { journal: true }, { voteOpen: true }])
+    for (const over of [{ started: false }, { panel: true }, { journal: true }])
       expect(controlKeyFor(key('Digit3'), { ...desk, ...over }, 'desktop', true)).toBeNull();
   });
   it('rejects repeats and every modifier', () => {
@@ -274,7 +256,6 @@ describe('ControlsPicker.module.css contract', () => {
   it('checked rows and buttons are dark on accent; the trigger is ink on the dark pill; focus is visible', () => {
     expect(css).toMatch(/\.trigger\[aria-expanded=true\]\{background:var\(--lime\);color:#14120e/);
     expect(css).toMatch(/\.trigger\{[^}]*background:#111210d4/);
-    expect(css).toMatch(/\.badge\[data-badge=tried\]\{background:var\(--lime\)[^}]*color:#14120e/);
     expect(css).toMatch(/\.trigger:focus-visible\{outline:2px solid var\(--lime\)/);
     expect(css).toMatch(/\.row:has\(\.radio:focus-visible\)\{outline:3px solid var\(--lime\)/);
   });

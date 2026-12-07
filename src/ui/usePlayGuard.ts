@@ -9,7 +9,7 @@ import { useTouchCapable } from './useTouchCapable';
 // There is deliberately no touchstart handler: it cannot stop the iOS edge back swipe and would kill taps (Pause's edge).
 const ZOOMED = 1.01;
 const inside = (target: EventTarget | null, selector: string) => !!(target as Element | null)?.closest?.(selector);
-// A panel that scrolls itself (the controls sheet, the vote card) marks its scroller data-scroll-ok; the guard lets a finger move it while it overflows.
+// A panel that scrolls itself (the controls sheet) marks its scroller data-scroll-ok; the guard lets a finger move it while it overflows.
 const scrolls = (target: EventTarget | null) => { const el = (target as Element | null)?.closest?.('[data-scroll-ok]'); return !!el && el.scrollHeight > el.clientHeight; };
 const writeInput = () => { document.documentElement.dataset.input = touchMode() ? 'touch' : 'mouse'; };
 

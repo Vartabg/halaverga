@@ -1,11 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DESKTOP, controlsPage, mockVote, openSheet, playInit, row, sheet, trigger } from './controls-browser';
-// Fixes from the 2026-09-28 controls-picker review: touch scroll in the sheet and the vote card, the vote pausing the game it opens
-// over, a vote that needs some play, and a failed lazy chunk leaving the page standing. System Chrome emulation (touch emulation for
-// the phone rows), never an iPhone. /api/vote and /api/results are always mocked. Run against a production build on port 3391 only.
+import { DESKTOP, controlsPage, openSheet, row, sheet, trigger } from './controls-browser';
+// Controls-picker review checks: touch scroll in the sheet and a failed lazy chunk leaving the page standing.
+// System Chrome emulation (touch emulation for the phone rows), never an iPhone.
 const LANDSCAPE = { width: 852, height: 393 }, SHORT = { width: 750, height: 340 };
 const playing = (p: Page) => p.locator('button[aria-label="Pause expedition"]');
-const card = (p: Page) => p.getByTestId('vote-card');
 const scrollTop = (p: Page, testid: string) => p.getByTestId(testid).evaluate(e => e.scrollTop);
 /** touchmove events the page saw at bubble phase (after usePlayGuard's capture handler), with whether they were cancelled. */
 const watchMoves = (p: Page) => p.evaluate(() => {
@@ -55,71 +53,13 @@ test('touch: a swipe outside the sheet is still cancelled while playing (the pag
   await t.context.close();
 });
 
-test('the sheet Vote button pauses the game behind the card; Keep playing resumes it', async ({ browser }) => {
-  const t = await controlsPage(browser, 'standard', { viewport: DESKTOP }), { page } = t;
-  await mockVote(page);
-  await openSheet(page);
-  await expect(playing(page)).toHaveCount(1);
-  await sheet(page).getByRole('button', { name: 'Vote: which felt best?' }).click();
-  await expect(card(page)).toBeVisible();
-  await expect(playing(page)).toHaveCount(0); // paused: W A S D from the card's buttons cannot fly the suit
-  await card(page).getByRole('button', { name: 'Keep playing' }).click();
-  await expect(card(page)).toHaveCount(0);
-  await expect(playing(page)).toHaveCount(1);
-  expect(t.errors).toEqual([]); await t.context.close();
-});
-
-test('vote card on a phone in landscape scrolls by touch, and Send stays reachable', async ({ browser }) => {
-  const t = await controlsPage(browser, 'standard', { touch: true, viewport: LANDSCAPE, init: playInit({ 'touch:one-finger': 60, 'touch:draw': 60 }) }), { page, finger } = t;
-  await mockVote(page);
-  await openSheet(page, true);
-  await sheet(page).getByRole('button', { name: 'Vote: which felt best?' }).tap();
-  await expect(card(page)).toBeVisible();
-  await expect(playing(page)).toHaveCount(0);
-  await expect(card(page).getByTestId('vote-choices')).toBeVisible();
-  expect(await page.getByTestId('vote-layer').evaluate(e => e.scrollHeight > e.clientHeight)).toBe(true);
-  await finger.down({ x: 426, y: 300 }); await finger.drag({ x: 426, y: 60 }, 12); await finger.up();
-  await expect.poll(() => scrollTop(page, 'vote-layer')).toBeGreaterThan(0);
-  await expect(card(page).getByRole('button', { name: 'Send vote' })).toBeInViewport();
-  await t.context.close();
-});
-
-test('a vote needs play: with one way flown the card offers a way to fly a second, and Keep playing is not recorded; with two the ballot lists them', async ({ browser }) => {
-  const fresh = await controlsPage(browser, 'standard', { viewport: DESKTOP });
-  await mockVote(fresh.page);
-  await openSheet(fresh.page);
-  await fresh.page.getByTestId('controls-vote').click();
-  await expect(card(fresh.page).getByTestId('vote-need-more')).toContainText('20 seconds');
-  await expect(card(fresh.page).getByRole('button', { name: 'Send vote' })).toHaveCount(0);
-  await expect(card(fresh.page).getByRole('radio')).toHaveCount(0);
-  await card(fresh.page).getByRole('button', { name: 'Keep playing' }).click();
-  expect(await fresh.page.evaluate(() => localStorage.getItem('halaverga.vote.v1'))).toBeNull(); // no Skip mark, no vote mark
-  expect(fresh.errors).toEqual([]); await fresh.context.close();
-
-  const played = await controlsPage(browser, 'standard', { viewport: DESKTOP, init: playInit({ 'desktop:cursor': 25, 'desktop:draw': 25 }) });
-  const bodies = await mockVote(played.page);
-  await openSheet(played.page);
-  await played.page.getByTestId('controls-vote').click();
-  await expect(card(played.page).getByTestId('vote-choices').getByRole('radio')).toHaveCount(3); // Cursor, Draw and Can't tell
-  await card(played.page).getByRole('radio', { name: 'Cursor', exact: true }).check();
-  await card(played.page).getByRole('button', { name: 'Send vote' }).click();
-  await expect(card(played.page).getByRole('status')).toContainText('Your vote is in');
-  expect(bodies).toHaveLength(1);
-  expect(bodies[0]).toMatchObject({ v: 3, favorite: 'cursor', tried: ['cursor', 'draw'], device: 'desktop' });
-  // The desktop vote does not lock the touch family (one mark per family).
-  const mark = await played.page.evaluate(() => JSON.parse(localStorage.getItem('halaverga.vote.v1') ?? '{}'));
-  expect(typeof mark.desktop?.at).toBe('number'); expect(mark.touch).toBeUndefined();
-  await played.context.close();
-});
-
-test('a failed picker or vote chunk leaves the page standing: Begin, the Field guide and play still work', async ({ browser }) => {
+test('a failed picker chunk leaves the page standing: Begin, the Field guide and play still work', async ({ browser }) => {
   const context = await browser.newContext({ viewport: DESKTOP });
   const page = await context.newPage();
-  // Abort every lazy chunk that carries the picker, the vote card or the controls list ('vote-card' is the card's test id; the card's
-  // question also sits in the pause card, which is first-load code).
+  // Abort every lazy chunk that carries the picker or the controls list.
   await page.route('**/_next/static/chunks/*.js', async route => {
     const res = await route.fetch(), body = await res.text();
-    if (/controls-trigger|Try every control|vote-card/.test(body)) return route.abort('failed');
+    if (/controls-trigger|Try every control/.test(body)) return route.abort('failed');
     return route.fulfill({ response: res, body });
   });
   await page.goto('/');

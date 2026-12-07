@@ -1,5 +1,5 @@
 // The one registry of every way to fly: ten ids, each a fixed settings patch. Plain data and pure functions (no React, DOM, three or Next),
-// so the picker, the vote server and the tests all read the same table. Draw, Conduct and Brush belong to both families; a vote key is `${family}:${id}`.
+// so the picker and the tests all read the same table. Draw, Conduct and Brush belong to both families; a key is `${family}:${id}`.
 import type { ControlFields } from '@/game/store';
 
 export type ControlFamily = 'touch' | 'desktop';

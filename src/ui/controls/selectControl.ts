@@ -8,13 +8,13 @@ import { saveControlFields, useGame } from '@/game/store';
 export const currentControlId = (family: ControlFamily): ControlId => idFor(useGame.getState(), family);
 
 /**
- * Switches to `id`. Returns false and does nothing when it is already the current control or the vote card is open. Otherwise, in
+ * Switches to `id`. Returns false and does nothing when it is already the current control. Otherwise, in
  * order: drop all held input (position and velocity stay), free a locked pointer without pausing, one state change (settings,
  * inputEpoch + 1, a message), and save the fields (ending only their own session pins). Never touches paused, started or checkpoint.
  */
 export function selectControl(id: ControlId, { family }: { family: ControlFamily }): boolean {
   const state = useGame.getState();
-  if (state.voteOpen || idFor(state, family) === id) return false;
+  if (idFor(state, family) === id) return false;
   clearInput();
   // useInput pauses on an unexpected pointer-lock exit; this one is expected.
   if (typeof document !== 'undefined' && document.pointerLockElement) exitOwnPointerLock();

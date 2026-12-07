@@ -47,7 +47,7 @@ function inputLayerOf(s: ControlFields): string {
 }
 const reset = (fields: ControlFields = DEFAULT_FIELDS) => {
   saveControlFields(fields);
-  useGame.setState({ voteOpen: false, started: true, paused: false, inputEpoch: 0, message: '', checkpoint: START });
+  useGame.setState({ started: true, paused: false, inputEpoch: 0, message: '', checkpoint: START });
   for (const key of Object.keys(saved)) delete saved[key];
 };
 
@@ -105,19 +105,14 @@ describe('selectControl', () => {
     expect(seen).toEqual([{ epoch: 5, fields: { ...DEFAULT_FIELDS, trackpadSteering: 'flow' }, message: 'Flow controls' }]);
     runtime.position.x = START.x; runtime.velocity.y = 0;
   });
-  it('does nothing for the current control or while the vote card is open', () => {
+  it('does nothing for the current control', () => {
     let notified = 0;
     const off = useGame.subscribe(() => { notified++; });
     expect(selectControl('cursor', { family: 'desktop' })).toBe(false);
     expect(selectControl('one-finger', { family: 'touch' })).toBe(false);
     expect(notified).toBe(0);
-    runtime.keys.add('KeyA');
-    useGame.setState({ voteOpen: true }); notified = 0;
-    expect(selectControl('brush', { family: 'desktop' })).toBe(false);
-    expect(touched(useGame.getState())).toEqual(DEFAULT_FIELDS);
-    expect(runtime.keys.has('KeyA')).toBe(true); expect(notified).toBe(0);
     expect(saved[STORAGE]).toBeUndefined();
-    off(); runtime.keys.clear();
+    off();
   });
   it('opens the own-release window before exitPointerLock, and only when a lock is held', () => {
     const order: string[] = [];

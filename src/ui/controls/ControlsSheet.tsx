@@ -1,9 +1,7 @@
 'use client';
 import { useEffect, useId, useRef } from 'react';
-import { controlsFor, type ControlFamily } from '@/game/controlTypes';
-import { VOTE_MIN_TRIED } from '@/lib/vote/ballot';
-import { canVote, readMark } from '@/ui/vote/voteTracker';
-import ControlList, { useTried } from './ControlList';
+import type { ControlFamily } from '@/game/controlTypes';
+import ControlList from './ControlList';
 import { useKeysPref } from './keysPref';
 import styles from './ControlsPicker.module.css';
 
@@ -13,14 +11,6 @@ export function KeysToggle() {
   return <label className={styles.check}>
     <input type="checkbox" checked={on} onChange={e => set(e.target.checked)} />Number keys 1-8 switch controls
   </label>;
-}
-/**
- * Announces how many controls in this family have been tried, updated politely as more get played.
- */
-export function TriedLine({ family, voting = false }: { family: ControlFamily; voting?: boolean }) {
-  const n = useTried(family).length, need = voting && n < VOTE_MIN_TRIED && canVote(readMark(), Date.now(), family);
-  return <p className={styles.tried} aria-live="polite" data-testid="controls-tried">
-    {need ? `Tried ${n} of ${VOTE_MIN_TRIED} needed to vote` : `Tried ${n} of ${controlsFor(family).length}`}</p>;
 }
 
 /**
@@ -36,7 +26,6 @@ export default function ControlsSheet({ family, onClose }: { family: ControlFami
       <ControlList family={family} name="controls-sheet" onPicked={(_, how) => { if (how.touch) onClose(); }} />
     </div>
     <div className={styles.foot}>
-      <TriedLine family={family} />
       {family === 'desktop' && <KeysToggle />}
       <div className={styles.buttons}>
         <button type="button" className={`${styles.action} ${styles.primary}`} data-testid="controls-done" onClick={onClose}>Done</button>
