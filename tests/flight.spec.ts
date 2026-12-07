@@ -9,7 +9,7 @@ test('loads, lifts, moves, brakes, switches cameras and survives pause', async (
   const traveled = JSON.parse((await telemetry.getAttribute('data-position'))!);
   expect(traveled[2]).toBeLessThan(64);
   await page.waitForTimeout(1300); expect(Number(await telemetry.getAttribute('data-speed'))).toBeLessThan(.5);
-  await page.keyboard.press('Escape'); await expect(page.getByRole('heading', { name: 'Take your time.' })).toBeVisible();
+  await page.keyboard.press('Escape'); await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
   await page.getByRole('button', { name: 'Adjust flight settings' }).click();
   await page.getByRole('button', { name: 'First person', exact: true }).click();
   await page.getByRole('button', { name: 'Close dialog' }).click();
@@ -36,4 +36,20 @@ test('portrait/landscape resize retains position and text route works', async ({
   await page.getByRole('button', { name: 'Recover municipal record' }).click();
   await expect(page.getByText('The last ordinary morning', { exact: true })).toBeVisible();
   await expect(page.getByText('Original fiction', { exact: true })).toBeVisible();
+});
+test('quit to title saves, returns to the landing screen, and lets the player resume', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto('/?shooter=0');
+  await page.getByRole('button', { name: 'Begin expedition' }).click();
+  await expect(page.getByTestId('controls-trigger')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
+  await page.getByRole('button', { name: 'Quit to title' }).click();
+  await expect(page.getByRole('button', { name: 'Begin expedition' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Expedition paused' })).toHaveCount(0);
+  await expect(page.getByTestId('controls-trigger')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Begin expedition' }).click();
+  await expect(page.getByTestId('controls-trigger')).toBeVisible();
+  expect(errors).toEqual([]);
 });

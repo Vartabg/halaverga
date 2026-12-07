@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { DESKTOP, DESKTOP_IDS, PHONE_LANDSCAPE, PHONE_PORTRAIT, SIZES, TOUCH_IDS, blockStorage, box, controlId, controlsPage, inside, lift, mockVote,
+import { DESKTOP, DESKTOP_IDS, PHONE_LANDSCAPE, PHONE_PORTRAIT, SIZES, TOUCH_IDS, blockStorage, box, controlId, controlsPage, inside, lift,
   openSheet, overlaps, paused, playInit, row, rowIds, saved, shots, sheet, tel, trigger } from './controls-browser';
 // The controls picker: header trigger, sheet, digit keys, the demo note (spec sections 3 and 4). System Chrome emulation (touch
 // emulation for the phone rows): it checks wiring, layout and semantics, never how any control feels on a real iPhone or Mac
@@ -127,13 +127,12 @@ test('a click outside the sheet closes it without a shot and without pausing; Do
   expect(t.errors).toEqual([]); await t.context.close();
 });
 
-test('the sheet Vote button closes the sheet and opens the vote card (mocked)', async ({ browser }) => {
+test('no Vote chip in the header and no Vote button inside the controls sheet', async ({ browser }) => {
   const t = await controlsPage(browser, 'standard', { viewport: DESKTOP }), { page } = t;
-  await mockVote(page);
+  await expect(page.getByTestId('vote-chip')).toHaveCount(0);
   await openSheet(page);
-  await sheet(page).getByRole('button', { name: 'Vote: which felt best?' }).click();
-  await expect(page.getByTestId('vote-card')).toBeVisible();
-  await expect(sheet(page)).toHaveCount(0);
+  await expect(sheet(page).getByTestId('controls-vote')).toHaveCount(0);
+  await expect(sheet(page).getByRole('button', { name: 'Done' })).toBeVisible();
   expect(t.errors).toEqual([]); await t.context.close();
 });
 
@@ -171,7 +170,7 @@ for (const v of [PHONE_LANDSCAPE, PHONE_PORTRAIT]) {
     for (const label of ['Cursor', 'Flow', 'Captured', 'Mouse + keys', 'One finger + keys']) await expect(sheet(page).getByText(label, { exact: true })).toHaveCount(0);
     await expect(sheet(page).locator('kbd')).toHaveCount(0);
     await expect(sheet(page).getByRole('checkbox')).toHaveCount(0);
-    await expect(sheet(page).getByTestId('controls-tried')).toHaveText('Tried 0 of 2 needed to vote');
+    await expect(sheet(page).getByTestId('controls-tried')).toHaveText('Tried 0 of 5');
     const s = await box(sheet(page));
     expect(inside(s, v), 'sheet inside the viewport').toBe(true);
     expect(s.width).toBeLessThanOrEqual(v.height < 500 ? 680.5 : 420.5); // a short landscape phone gets the two-column sheet
@@ -183,7 +182,7 @@ for (const v of [PHONE_LANDSCAPE, PHONE_PORTRAIT]) {
     const fits = await sheet(page).evaluate(e => e.scrollHeight <= e.clientHeight + 1);
     expect(fits, 'five rows fit the sheet').toBe(true);
     if (v.height < 500) expect((await box(row(page, 'twin-stick'))).x, 'two columns').toBeGreaterThan((await box(row(page, 'one-finger'))).x + 100);
-    for (const name of ['Done', 'Vote: which felt best?']) expect(inside(await box(sheet(page).getByRole('button', { name })), v), name).toBe(true);
+    for (const name of ['Done']) expect(inside(await box(sheet(page).getByRole('button', { name })), v), name).toBe(true);
     // A touch pick closes the sheet at once, the store changes, and the one-finger hold flies with no further tap.
     await row(page, 'one-finger').tap();
     await expect(sheet(page)).toHaveCount(0);
@@ -230,7 +229,7 @@ test('the demo note shows on the first visit only, and never overlaps Begin, the
       await expect(note).toBeHidden(); // short landscape phones hide the note by CSS
     } else {
       await expect(note).toBeVisible();
-      await expect(note).toContainText('A demo of new ways to fly. After you begin, try each in the Controls menu, then vote.');
+      await expect(note).toContainText('Switch flight styles any time in the Controls menu after you begin.');
       const n = await box(note);
       expect(inside(n, v), `note inside ${v.width}x${v.height}`).toBe(true);
       expect(overlaps(n, b), 'note over Begin').toBe(false);

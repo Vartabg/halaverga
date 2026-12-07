@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { persistGame, useGame } from '@/game/store';
-import { runtime } from '@/game/runtime';
+import { clearInput, runtime } from '@/game/runtime';
 import { touchMode } from '@/game/pointerMode';
 import { computeLayout } from '@/game/touchLayout';
 import { headerBand, readInsets, viewportBox } from './touchInsets';
-import { isStandalone, keepPlaying, leaveGame } from './playSession';
+import { isStandalone, keepPlaying, leaveGame, releaseWakeLock } from './playSession';
 import LazyControls from './LazyControls';
 import styles from './Experience.module.css';
 type Props = { ready: boolean; onEnter: () => void };
@@ -16,10 +16,18 @@ function crampedNow(probe: HTMLElement | null): boolean {
   const prefs = { size: s.controlSize, flip: s.flipSides, fire: s.shooter, aim: s.shooter && s.aimButton && !s.tapControls, tapPad: s.tapControls };
   return computeLayout(box.w, box.h, insets, top, prefs).cramped;
 }
+function quitToTitle() {
+  persistGame();
+  clearInput(true);
+  releaseWakeLock();
+  if (document.pointerLockElement) document.exitPointerLock();
+  useGame.setState({ started: false, paused: true, landing: false, panel: false, journal: false, leavePrompt: false, message: '' });
+  document.getElementById('expedition')?.focus({ preventScroll: true });
+}
 /** The pause card, the "Leave the game?" card (a back swipe during touch play) and the notes that explain a refused Resume. */
 export default function PauseCard({ ready, onEnter }: Props) {
   const leave = useGame(s => s.leavePrompt), zoomNote = useGame(s => s.zoomNote), shooter = useGame(s => s.shooter);
-  const tipSeen = useGame(s => s.homeTipSeen);
+  const flying = useGame(s => s.flying), tipSeen = useGame(s => s.homeTipSeen);
   const probe = useRef<HTMLDivElement>(null);
   const [cramped, setCramped] = useState(false), [tip, setTip] = useState(false);
   useEffect(() => {
@@ -32,22 +40,34 @@ export default function PauseCard({ ready, onEnter }: Props) {
   const probeNode = <div ref={probe} className={styles.insetProbe} aria-hidden="true" />;
   if (leave) return <section className={styles.pauseCard} aria-label="Leave the game">
     {probeNode}
-    <h2>Leave the game?</h2><p>Your progress is saved.</p>
+    <p className={styles.eyebrow}>CONFIRM <span>//</span> EXIT</p>
+    <h2>Leave the game?</h2>
+    <p className={styles.subtitle}><i aria-hidden="true" />PROGRESS SAVED LOCALLY</p>
     <button className={styles.primary} autoFocus disabled={!ready} onClick={() => { useGame.setState({ leavePrompt: false }); keepPlaying(); onEnter(); }}><span aria-hidden="true">▸</span><b>Keep playing</b></button>
     <button className={styles.secondary} onClick={leaveGame}>Leave</button>
   </section>;
+  const st = runtime.shooter.stats;
+  const alt = Math.round(runtime.altitude), spd = Math.round(runtime.speed);
+  const acc = st.shots ? `${Math.round((st.hits / st.shots) * 100)}%` : '—';
   const gotIt = () => { useGame.setState({ homeTipSeen: true }); persistGame(); };
   return <section className={styles.pauseCard} aria-label="Expedition paused">
     {probeNode}
-    <p className={styles.eyebrow}>SUIT HOLDING POSITION</p><h2>Take your time.</h2><p>Your expedition will be here.</p>
-    {shooter && runtime.shooter.stats.kills > 0 && <p>Drones downed: {runtime.shooter.stats.kills}</p>}
+    <p className={styles.eyebrow}>SECTOR 04 <span>//</span> HOLD</p>
+    <h2>Paused</h2>
+    <p className={styles.subtitle}><i aria-hidden="true" />SUIT HOLDING POSITION</p>
+    <dl>
+      <div><dt>ALT</dt><dd>{alt} m</dd></div>
+      {shooter
+        ? <><div><dt>KILLS</dt><dd>{st.kills}</dd></div><div><dt>ACC</dt><dd>{acc}</dd></div></>
+        : <><div><dt>SPEED</dt><dd>{spd} m/s</dd></div><div><dt>STATE</dt><dd>{flying ? 'AIR' : 'GROUND'}</dd></div></>}
+    </dl>
     <p className={styles.note} role="status">{zoomNote ? 'Pinch out to normal size, then tap Resume.' : cramped ? 'Screen too short for touch controls. Zoom out or turn the phone.' : ''}</p>
     <button className={styles.primary} disabled={!ready} onClick={onEnter}><span aria-hidden="true">▸</span><b>{ready ? 'Resume flight' : 'Restoring your suit…'}</b></button>
+    <div data-actions="">
+      <button className={styles.secondary} onClick={() => useGame.setState({ panel: true })}>Adjust flight settings</button>
+      <button className={styles.secondary} data-quit="" onClick={quitToTitle}>Quit to title</button>
+    </div>
     <LazyControls name="control-pause" />
-    <button className={styles.secondary} onClick={() => useGame.setState({ panel: true })}>Adjust flight settings</button>
-    {/* The vote door is inside the Controls chunk above (V4): right under Resume for players who are asked, after the list for everyone
-        else, and its words cost the landing page nothing. The vote card (VoteLayer) opens over the paused game; this card hides while it
-        shows and returns after Skip. */}
     <p className={styles.portraitLine}>Best played sideways.</p>
     {tip && !tipSeen && <div className={styles.homeTip}><p>Tip: Share › Add to Home Screen for full screen.</p><button className={styles.secondary} onClick={gotIt}>Got it</button></div>}
   </section>;

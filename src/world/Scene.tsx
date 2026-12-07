@@ -34,13 +34,14 @@ const DrawProbe = lazy(() => import('./DrawProbe'));
 const GestureRibbon = lazy(() => import('./GestureRibbon'));
 const HeroTrail = lazy(() => import('./HeroTrail'));
 function GraphicsRecovery({ onLoss }: { onLoss: () => void }) {
-  const { gl, invalidate } = useThree();
+  const { gl, invalidate } = useThree(), started = useGame(s => s.started);
   useEffect(() => {
     const canvas = gl.domElement;
     const lost = (e: Event) => { e.preventDefault(); clearInput(true); useGame.setState({ paused: true, ready: false }); onLoss(); };
     canvas.addEventListener('webglcontextlost', lost);
     invalidate(); return () => canvas.removeEventListener('webglcontextlost', lost);
   }, [gl, invalidate, onLoss]);
+  useEffect(() => { if (!started) invalidate(); }, [started, invalidate]);
   return null;
 }
 /** The suit blaster, its arm cannon and the rogue drones, mounted only while the setting is on (so arm-cannon.glb is fetched only

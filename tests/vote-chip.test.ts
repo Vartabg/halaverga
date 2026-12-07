@@ -84,15 +84,13 @@ describe('VoteChip (SSR)', () => {
     voted('desktop');
     expect(chip('desktop')).toBe(''); expect(chip('touch')).toContain('data-testid="vote-chip"');
   });
-  it('the picker mounts it right after the trigger, once the game has begun, and not when the picker is not started', () => {
+  it('the picker mounts only the trigger once started, and never mounts the Vote chip', () => {
     expect(html(createElement(ControlsPicker, { family: 'desktop' }))).toBe('');
     useGame.setState({ started: true, paused: false });
     const m = html(createElement(ControlsPicker, { family: 'desktop' }));
     expect(m.indexOf('data-testid="controls-trigger"')).toBeGreaterThan(-1);
-    expect(m.indexOf('data-testid="vote-chip"')).toBeGreaterThan(m.indexOf('data-testid="controls-trigger"'));
-    expect(m).not.toContain('controls-sheet'); // the chip is not inside the sheet
-    voted('desktop');
-    expect(html(createElement(ControlsPicker, { family: 'desktop' }))).not.toContain('vote-chip');
+    expect(m).not.toContain('vote-chip');
+    expect(m).not.toContain('controls-sheet');
   });
 });
 
@@ -111,33 +109,24 @@ describe('V4 the chip and the pause card', () => {
 
 describe('the sheet footer and the settings copy', () => {
   const foot = (family: 'touch' | 'desktop') => html(createElement(ControlsSheet, { family, onClose: () => {} }));
-  it('Vote: which felt best? is the lime primary and comes first; Done is the outline button', () => {
+  it('Done is the primary footer button and no Vote button renders', () => {
     const m = foot('touch');
-    const vote = /<button[^>]*data-testid="controls-vote"[^>]*>/.exec(m)![0], done = /<button[^>]*data-testid="controls-done"[^>]*>/.exec(m)![0];
-    expect(vote).toMatch(/class="[^"]*_primary_/); expect(done).not.toMatch(/_primary_/);
-    expect(m).toContain('>Vote: which felt best?</button>'); expect(m).not.toMatch(/Vote on the\scontrols/); // the retired copy
-    expect(m.indexOf('controls-vote')).toBeLessThan(m.indexOf('controls-done'));
+    const done = /<button[^>]*data-testid="controls-done"[^>]*>/.exec(m)![0];
+    expect(done).toMatch(/class="[^"]*_primary_/);
+    expect(m).not.toContain('controls-vote');
+    expect(m).not.toContain('Vote: which felt best?');
   });
-  it('V7 after this family voted the sheet button is no longer the lime primary and says the vote is sent; the other family keeps it', () => {
-    voted('desktop');
-    const m = foot('desktop'), tag = /<button[^>]*data-testid="controls-vote"[^>]*>/.exec(m)![0];
-    expect(tag).not.toMatch(/_primary_/); expect(tag).toContain('data-sent=""');
-    expect(m).toMatch(/data-testid="controls-vote"[^>]*>Vote sent: see results<\/button>/); expect(m).not.toContain('>Vote: which felt best?</button>');
-    expect(m).not.toContain('needed to vote'); // CODE-9: nothing is needed once the vote is in
-    expect(/<button[^>]*data-testid="controls-vote"[^>]*>/.exec(foot('touch'))![0]).toMatch(/_primary_/);
-  });
-  it('the line says Tried n of 2 needed to vote under two, then Tried n of total', () => {
-    expect(foot('touch')).toContain('Tried 0 of 2 needed to vote');
+  it('the line always reports plain Tried n of total without vote copy', () => {
+    expect(foot('touch')).toContain('Tried 0 of 5'); expect(foot('touch')).not.toContain('needed to vote');
     seedPlay({ 'desktop:cursor': 30 });
-    expect(foot('desktop')).toContain('Tried 1 of 2 needed to vote');
+    expect(foot('desktop')).toContain('Tried 1 of 8'); expect(foot('desktop')).not.toContain('needed to vote');
     seedPlay({ 'desktop:cursor': 30, 'desktop:draw': 30 });
     expect(foot('desktop')).toContain('Tried 2 of 8'); expect(foot('desktop')).not.toContain('needed to vote');
     expect(html(createElement(ControlsSection, { name: 'control-pause', vote: true }))).toContain('Tried 2 of 8');
   });
-  it('the settings and pause-card section keeps the outline button with the same words', () => {
-    const m = html(createElement(ControlsSection, { name: 'control-settings', vote: true }));
-    expect(m).toMatch(/<button[^>]*data-testid="controls-vote"[^>]*>Vote: which felt best\?<\/button>/);
-    expect(/<button[^>]*data-testid="controls-vote"[^>]*>/.exec(m)![0]).not.toMatch(/_primary_/);
+  it('the settings and pause-card sections render no Vote button', () => {
+    expect(html(createElement(ControlsSection, { name: 'control-settings', vote: true }))).not.toContain('controls-vote');
+    expect(html(createElement(ControlsSection, { name: 'control-pause', vote: true }))).not.toContain('controls-vote');
   });
 });
 

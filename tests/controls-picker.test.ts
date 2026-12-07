@@ -119,15 +119,15 @@ describe('ControlList (SSR)', () => {
 });
 
 describe('ControlsSheet and ControlsSection (SSR)', () => {
-  it('the sheet is a non-modal dialog named Controls with the tried line, Vote and Done', () => {
+  it('the sheet is a non-modal dialog named Controls with the tried line and Done', () => {
     const touch = html(createElement(ControlsSheet, { family: 'touch', onClose: noop }));
     expect(touch).toContain('role="dialog"'); expect(touch).toContain('aria-modal="false"');
     expect(touch).toMatch(/aria-labelledby="([^"]+)"/); expect(touch).toContain('>Controls</h2>');
-    expect(touch).toContain('Tried 0 of 2 needed to vote'); expect(touch).toContain('aria-live="polite"');
-    expect(touch).toContain('>Vote: which felt best?</button>'); expect(touch).toContain('>Done</button>');
+    expect(touch).toContain('Tried 0 of 5'); expect(touch).toContain('aria-live="polite"');
+    expect(touch).not.toContain('controls-vote'); expect(touch).toContain('>Done</button>');
     expect(touch).not.toContain('Number keys 1-8');
     const desktop = html(createElement(ControlsSheet, { family: 'desktop', onClose: noop }));
-    expect(desktop).toContain('Tried 0 of 2 needed to vote'); expect(desktop).toContain('Number keys 1-8 switch controls');
+    expect(desktop).toContain('Tried 0 of 8'); expect(desktop).toContain('Number keys 1-8 switch controls');
     expect(desktop).toMatch(/<input[^>]*type="checkbox"[^>]*checked/);
   });
   it('Tried X of N counts the seeded play', () => {
@@ -139,11 +139,11 @@ describe('ControlsSheet and ControlsSection (SSR)', () => {
     expect(guide).toContain('>Try every control</h3>'); expect(pause).not.toContain('Try every control');
     expect(guide).toMatch(/<details[^>]*open/); expect(guide).toContain('<summary>Controls: Cursor</summary>');
     expect(idsOf(guide)).toEqual(ORDER); expect(guide).toContain('name="control-guide"'); expect(pause).toContain('name="control-pause"');
-    expect(guide).toContain('Tried 0 of 8'); expect(guide).not.toContain('needed to vote'); // CODE-9: no vote door in the Field guide, so no "needed to vote"
-    expect(pause).toContain('Tried 0 of 2 needed to vote'); // the pause card has a vote door in its section, so its line may say what a vote needs
+    expect(guide).toContain('Tried 0 of 8'); expect(guide).not.toContain('needed to vote');
+    expect(pause).toContain('Tried 0 of 8'); expect(pause).not.toContain('needed to vote');
     expect(guide).toContain('Number keys 1-8 switch controls');
-    expect(guide).not.toContain('controls-vote'); // no vote button unless asked
-    expect(html(createElement(ControlsSection, { name: 'control-settings', vote: true }))).toContain('data-testid="controls-vote"');
+    expect(guide).not.toContain('controls-vote');
+    expect(html(createElement(ControlsSection, { name: 'control-settings', vote: true }))).not.toContain('data-testid="controls-vote"');
   });
   it('the entry mounts the note or the trigger, and the trigger part waits for Begin', () => {
     expect(html(createElement(ControlsEntry, { part: 'note' }))).toContain('role="note"');
@@ -231,7 +231,7 @@ describe('DemoNote', () => {
   it('shows the exact copy and a Got it button on the first visit', async () => {
     vi.stubGlobal('localStorage', memoryStorage());
     const m = await render();
-    expect(m).toContain('A demo of new ways to fly. After you begin, try each in the Controls menu, then vote.');
+    expect(m).toContain('Switch flight styles any time in the Controls menu after you begin.');
     expect(m).toContain('role="note"'); expect(m).toContain('>Got it</button>');
   });
   it('stays away once dismissed, and dismissal is stored under its own key', async () => {

@@ -68,6 +68,7 @@ export default function CameraRig() {
       const wide = Math.max(0, Math.min(1, (aspect - .75) / .85)), t = titleT.current;
       titleOff.set(-(0.25 + wide * 1.65) + Math.sin(t * .24) * (0.12 + wide * .35),
         (0.75 - wide * .38) + Math.sin(t * .16) * .10, (5.4 - wide * 1.15) + Math.cos(t * .19) * .22);
+      if (pose.viewYaw !== 0) { titleEuler.set(0, pose.viewYaw, 0); titleOff.applyEuler(titleEuler); }
       const tLen = titleOff.length();
       if (tLen > .05) {
         titleDir.copy(titleOff).divideScalar(tLen);

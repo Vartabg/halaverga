@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { demoSeen, markDemoSeen } from './demoSeen';
 import styles from './ControlsPicker.module.css';
 
-export const DEMO_COPY = 'A demo of new ways to fly. After you begin, try each in the Controls menu, then vote.';
+export const DEMO_COPY = 'Switch flight styles any time in the Controls menu after you begin.';
 
 /** First visit only, inside the start card under the hint. Landscape phones (max-height 430 px) hide it by CSS: the trigger it names is a post-Begin control. */
 export default function DemoNote() {

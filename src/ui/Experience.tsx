@@ -20,7 +20,6 @@ import Telemetry from './Telemetry';
 import FlowHud from './FlowHud';
 import FlowWelcome from './FlowWelcome';
 import SimpleTrackpadHud from './SimpleTrackpadHud';
-import PauseCard from './PauseCard';
 import styles from './Experience.module.css';
 const Scene = dynamic(() => import('@/world/Scene'), { ssr: false });
 // The blaster HUD is its own chunk: the landing page's first load carries no shooter UI. It is warmed once the setting is on.
@@ -31,15 +30,16 @@ const ShooterHud = dynamic(loadHud, { ssr: false, loading: Reticle });
 const loadTouch = () => import('./TouchControls');
 const ControlsHint = dynamic(() => import('./ControlsHint'), { ssr: false, loading: () => null });
 const loadPanel = () => import('./TestPanel');
-// Gesture Lab, controls picker, and vote card live in lazy chunks so they never enter landing first load.
+const loadPause = () => import('./PauseCard');
+// Gesture Lab and controls picker live in lazy chunks so they never enter landing first load.
 type LabProps = { scheme: 'draw' | 'conduct' | 'brush'; onError?: (error: unknown) => void };
 const loadLab = () => import('./gesture/LabControls');
 const ControlsEntry = dynamic(() => import('./controls/ControlsEntry'), { ssr: false, loading: () => null });
-const VoteLayer = dynamic(() => import('./vote/VoteLayer'), { ssr: false, loading: () => null });
 const skip = () => {};
 const Optional = ({ children }: { children: ReactNode }) => <Boundary fallback={null} onError={skip}>{children}</Boundary>;
 const LAB_LOAD_FAILED = 'The Gesture Lab could not load. Standard controls are on.', LAB_FAILED = 'The Gesture Lab stopped. Standard controls are on.';
 const TestPanel = dynamic(loadPanel, { ssr: false, loading: () => null });
+const PauseCard = dynamic(loadPause, { ssr: false, loading: () => null });
 export default function Experience() {
   const state = useGame(), [hydrated, setHydrated] = useState(false), [failed, setFailed] = useState(false);
   const [sceneKey, setSceneKey] = useState(0), [touchReady, setTouchReady] = useState(false);
@@ -65,7 +65,7 @@ export default function Experience() {
   }, [hydrated]);
   // Warm the blaster HUD chunk after hydration so the first aim never waits on it; with the blaster off nothing is requested.
   useEffect(() => { if (hydrated && state.shooter) void loadHud().catch(() => {}); }, [hydrated, state.shooter]);
-  useEffect(() => { if (state.started) void loadPanel().catch(() => {}); }, [state.started]);
+  useEffect(() => { if (state.started) { void loadPanel().catch(() => {}); void loadPause().catch(() => {}); } }, [state.started]);
   useEffect(() => {
     if (hydrated && lab !== 'standard' && !LabControls) void loadLab().then(m => setLabControls(() => m.default)).catch(() => labFault(LAB_LOAD_FAILED));
   }, [hydrated, lab, LabControls]);
@@ -128,7 +128,7 @@ export default function Experience() {
       <div className={styles.world}>
         {hydrated && !failed && <Boundary key={sceneKey} fallback={null} onError={failure}><Scene onLoss={failure} /></Boundary>}
       </div>
-      <div className={`${styles.vignette} ${!state.started ? styles.introVignette : ''}`} aria-hidden="true" />
+      <div className={`${styles.vignette} ${!state.started ? styles.introVignette : ''}`} data-paused={state.started && state.paused && !state.panel && !state.journal && !failed ? '' : undefined} aria-hidden="true" />
       <header className={styles.header} data-bar={bar ? '' : undefined}>
         <div className={styles.brand}><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 26V6h5v8h12V6h5v20h-5v-8H10v8Z" fill="currentColor" /></svg><span>{state.started ? <>HALAVERGA<small>RETURN TO EARTH</small></> : <>SECTOR 04<small>MERIDIAN · 2113</small></>}</span></div>
         {bar && <div className={styles.barSlot}><Optional><ControlsEntry part="trigger" /></Optional></div>}
@@ -179,8 +179,7 @@ export default function Experience() {
           {/* One message at a time: a limit cue owns the pill while it shows. */}
           {state.desktopMode === 'trackpad' && pill && !state.limitHint && <div className={styles.trackpadHint}>{pill}</div>}
         </>}
-        {state.paused && !state.panel && !state.journal && !failed && !state.voteOpen && <PauseCard ready={ready} onEnter={enter} />}
-        {!failed && <Optional><VoteLayer onResume={enter} /></Optional>}
+        {state.paused && !state.panel && !state.journal && !failed && <PauseCard ready={ready} onEnter={enter} />}
       </>}
       <div className="sr-only" aria-live="polite">{state.message}</div>
       {state.journal && <FieldGuide onClose={closeGuide} />}

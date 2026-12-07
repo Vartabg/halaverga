@@ -56,24 +56,19 @@ describe('V5 where focus goes when the card closes', () => {
   });
 });
 
-describe('V4 the vote door in the pause card', () => {
+describe('V4 no vote door in the pause card or sections', () => {
   const section = (nudge: boolean) => { useGame.setState({ voteNudge: nudge }); return renderToStaticMarkup(createElement(ControlsSection, { name: 'control-pause' })); };
-  it('an eligible player sees the ask and the door above the Controls list, so the door is right under Resume (it sat past the fold, at y 1310 on a 900 px desktop)', () => {
-    const m = section(true);
-    expect(m.indexOf('Which way of flying felt best?')).toBeGreaterThan(-1);
-    expect(m.indexOf('data-testid="vote-open"')).toBeGreaterThan(m.indexOf('Which way of flying felt best?'));
-    expect(m.indexOf('data-testid="vote-open"')).toBeLessThan(m.indexOf('data-testid="controls-section"'));
-    expect(m).toContain('data-nudge=""');
-    expect(m.match(/data-testid="vote-open"/g)).toHaveLength(1);
+  it('renders zero vote-open doors or ask copy across pause, Field guide, and Flight settings', () => {
+    for (const nudge of [true, false]) {
+      const m = section(nudge);
+      expect(m).not.toContain('vote-open');
+      expect(m).not.toContain('Which way of flying felt best?');
+    }
+    for (const name of ['control-guide', 'control-settings']) {
+      expect(renderToStaticMarkup(createElement(ControlsSection, { name })), name).not.toContain('vote-open');
+    }
   });
-  it('a player who is not eligible has the button once, after the list, and no ask line; the Field guide and Flight settings copies have no door at all', () => {
-    const m = section(false);
-    expect(m.match(/data-testid="vote-open"/g)).toHaveLength(1);
-    expect(m.indexOf('data-testid="vote-open"')).toBeGreaterThan(m.indexOf('data-testid="controls-section"'));
-    expect(m).not.toContain('Which way of flying felt best?'); expect(m).not.toContain('data-nudge');
-    for (const name of ['control-guide', 'control-settings']) expect(renderToStaticMarkup(createElement(ControlsSection, { name })), name).not.toContain('vote-open');
-  });
-  it('the landing page carries none of it: PauseCard holds no vote words (the door moved into the lazy Controls chunk, which took the pause card back under the zero-headroom budget)', () => {
+  it('the landing page carries none of it: PauseCard holds no vote words', () => {
     const src = readFileSync(new URL('../src/ui/PauseCard.tsx', import.meta.url), 'utf8');
     for (const s of ['Which way of flying felt best', 'vote-open', 'voteNudge', 'voteAsk', 'Vote: which felt best']) expect(src, s).not.toContain(s);
   });
