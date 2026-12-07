@@ -33,7 +33,7 @@ export default function PauseCard({ ready, onEnter }: Props) {
   if (leave) return <section className={styles.pauseCard} aria-label="Leave the game">
     {probeNode}
     <h2>Leave the game?</h2><p>Your progress is saved.</p>
-    <button className={styles.primary} autoFocus disabled={!ready} onClick={() => { useGame.setState({ leavePrompt: false }); keepPlaying(); onEnter(); }}>Keep playing <span aria-hidden="true">↗</span></button>
+    <button className={styles.primary} autoFocus disabled={!ready} onClick={() => { useGame.setState({ leavePrompt: false }); keepPlaying(); onEnter(); }}><span aria-hidden="true">▸</span><b>Keep playing</b></button>
     <button className={styles.secondary} onClick={leaveGame}>Leave</button>
   </section>;
   const gotIt = () => { useGame.setState({ homeTipSeen: true }); persistGame(); };
@@ -42,7 +42,7 @@ export default function PauseCard({ ready, onEnter }: Props) {
     <p className={styles.eyebrow}>SUIT HOLDING POSITION</p><h2>Take your time.</h2><p>Your expedition will be here.</p>
     {shooter && runtime.shooter.stats.kills > 0 && <p>Drones downed: {runtime.shooter.stats.kills}</p>}
     <p className={styles.note} role="status">{zoomNote ? 'Pinch out to normal size, then tap Resume.' : cramped ? 'Screen too short for touch controls. Zoom out or turn the phone.' : ''}</p>
-    <button className={styles.primary} disabled={!ready} onClick={onEnter}>{ready ? 'Resume flight' : 'Restoring your suit…'} <span aria-hidden="true">↗</span></button>
+    <button className={styles.primary} disabled={!ready} onClick={onEnter}><span aria-hidden="true">▸</span><b>{ready ? 'Resume flight' : 'Restoring your suit…'}</b></button>
     <LazyControls name="control-pause" />
     <button className={styles.secondary} onClick={() => useGame.setState({ panel: true })}>Adjust flight settings</button>
     {/* The vote door is inside the Controls chunk above (V4): right under Resume for players who are asked, after the list for everyone

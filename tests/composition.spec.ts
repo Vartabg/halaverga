@@ -24,7 +24,7 @@ test('streamlined flight shares a stable camera anchor and settles back to hover
 
 test('rapid trackpad turns keep the human facing away from the chase camera', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('halaverga-flight-v1', JSON.stringify({ trackpadSteering: 'captured', cruiseSpeed: 8 })));
-  await page.goto('/'); await page.getByRole('button', { name: 'Begin expedition' }).click();
+  await page.goto('/?shooter=0'); await page.getByRole('button', { name: 'Begin expedition' }).click();
   await page.mouse.click(720, 500);
   await expect.poll(() => page.evaluate(() => !!document.pointerLockElement)).toBe(true);
   const telemetry = page.getByTestId('flight-telemetry');

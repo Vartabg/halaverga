@@ -27,25 +27,15 @@ const Scene = dynamic(() => import('@/world/Scene'), { ssr: false });
 const Reticle = () => <div className={styles.reticle} aria-hidden="true"><span /></div>;
 const loadHud = () => import('./ShooterHud');
 const ShooterHud = dynamic(loadHud, { ssr: false, loading: Reticle });
-// The touch controls (stick, look, cluster) are a chunk too: loaded right after hydration, and Begin waits for them.
-// The loaded component is held in state (not next/dynamic, whose React.lazy suspends on every first mount), so the surface is
-// there on the very frame Begin starts play and the first click or touch never lands on nothing. No static import of
-// './TouchControls' anywhere on the landing path.
+// Touch controls load after hydration; held in state so Begin never suspends on first mount.
 const loadTouch = () => import('./TouchControls');
-// Blaster off, twin touch: the flight lessons still run (ShooterHud mounts them when the blaster is on). Its own small chunk.
 const ControlsHint = dynamic(() => import('./ControlsHint'), { ssr: false, loading: () => null });
-// Flight settings open only after Begin, so they are a chunk warmed then: settings copy never grows the landing first load.
 const loadPanel = () => import('./TestPanel');
-// The Gesture Lab (Draw, Conduct, Brush) replaces the standard controls only while chosen. Its surface is held in state like the
-// touch controls (loaded when a lab scheme is on, and Begin/Resume waits for it). The controls picker (ControlsEntry: the header
-// trigger and, on the start card, the first-visit demo note) and the in-game vote (VoteLayer) are chunks. The landing first load
-// carries no lab, picker or vote module: a failed lab chunk returns the session to the standard controls, and a failed picker or
-// vote chunk only leaves the header trigger or card out.
+// Gesture Lab, controls picker, and vote card live in lazy chunks so they never enter landing first load.
 type LabProps = { scheme: 'draw' | 'conduct' | 'brush'; onError?: (error: unknown) => void };
 const loadLab = () => import('./gesture/LabControls');
 const ControlsEntry = dynamic(() => import('./controls/ControlsEntry'), { ssr: false, loading: () => null });
 const VoteLayer = dynamic(() => import('./vote/VoteLayer'), { ssr: false, loading: () => null });
-// A chunk that fails to load (deploy skew, offline) must not unmount the page: the picker and the vote simply stay out.
 const skip = () => {};
 const Optional = ({ children }: { children: ReactNode }) => <Boundary fallback={null} onError={skip}>{children}</Boundary>;
 const LAB_LOAD_FAILED = 'The Gesture Lab could not load. Standard controls are on.', LAB_FAILED = 'The Gesture Lab stopped. Standard controls are on.';
@@ -133,13 +123,14 @@ export default function Experience() {
   return <>
     <a className="skip" href="#field-guide" onClick={() => { pause(); state.set({ journal: true }); }}>Skip to text field guide</a>
     <main id="expedition" ref={main} className={styles.experience} tabIndex={-1} aria-label="Halaverga expedition"
+      onKeyDown={e => { if (!state.started && ready && !failed && !state.journal && !state.panel && e.key === 'Enter' && e.target === main.current) { e.preventDefault(); enter(); } }}
       onContextMenu={e => { if (!(e.target as Element).closest('dialog')) e.preventDefault(); }}>
       <div className={styles.world}>
         {hydrated && !failed && <Boundary key={sceneKey} fallback={null} onError={failure}><Scene onLoss={failure} /></Boundary>}
       </div>
       <div className={`${styles.vignette} ${!state.started ? styles.introVignette : ''}`} aria-hidden="true" />
       <header className={styles.header} data-bar={bar ? '' : undefined}>
-        <div className={styles.brand}><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 26V6h5v8h12V6h5v20h-5v-8H10v8Z" fill="currentColor" /></svg><span>HALAVERGA<small>RETURN TO EARTH</small></span></div>
+        <div className={styles.brand}><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 26V6h5v8h12V6h5v20h-5v-8H10v8Z" fill="currentColor" /></svg><span>{state.started ? <>HALAVERGA<small>RETURN TO EARTH</small></> : <>SECTOR 04<small>MERIDIAN · 2113</small></>}</span></div>
         {bar && <div className={styles.barSlot}><Optional><ControlsEntry part="trigger" /></Optional></div>}
         <div className={styles.headerActions}>
           <button id="field-guide" onClick={() => { pause(); state.set({ journal: true }); }}>Field guide</button>
@@ -147,16 +138,21 @@ export default function Experience() {
           {playing && <button onClick={pause} aria-label="Pause expedition">Ⅱ</button>}
         </div>
       </header>
-      <h1 className={state.started || failed ? 'sr-only' : styles.heroTitle}>Earth,<br /><em>after us.</em></h1>
+      {(state.started || failed) && <h1 className="sr-only">Halaverga — Return to Earth</h1>}
       {failed && fallback}
       {!state.started && !failed && <section className={styles.intro} aria-label="Begin expedition">
-        <p className={styles.eyebrow}><span className={styles.statusDot} /> EXPEDITION 001 <span>/</span> MERIDIAN</p>
-        <p className={styles.introCopy}>Eighty years of silence.<br />An entire world still waiting to be understood.</p>
-        <button className={styles.primary} disabled={!ready} onClick={enter}>{ready ? 'Begin expedition' : 'Preparing your suit…'}<span aria-hidden="true">↗</span></button>
-        <p className={styles.introHint} role="status">{state.zoomNote ? 'Pinch out to normal size, then tap Begin.' : ready ? 'Explore freely. Leave whenever you like.' : 'Building the district and collision map.'}</p>
+        <p className={styles.eyebrow}>MERIDIAN · 2113 <span>//</span> DRONE GRID ACTIVE</p>
+        <h1 className={styles.heroTitle}>HALAVERGA</h1>
+        <p className={styles.subtitle}><i aria-hidden="true" />RETURN TO EARTH</p>
+        <p className={styles.introCopy}>Drop into the ash. Clear the rogue patrol over the flooded canal.</p>
+        <button className={styles.primary} disabled={!ready} onClick={enter}><span aria-hidden="true">▸</span><b>{ready ? 'Begin expedition' : 'Loading suit…'}</b>{ready && <kbd aria-hidden="true">ENTER</kbd>}</button>
+        {(state.zoomNote || !ready) && <p className={styles.introHint} role="status">{state.zoomNote ? 'Pinch out to normal size, then tap Begin.' : 'Building district and collision grid…'}</p>}
         <Optional><ControlsEntry part="note" /></Optional>
       </section>}
-      {!state.started && <footer className={styles.introFooter}><span>2033 <small>CATASTROPHE</small><b>—</b> 2113 <small>ARRIVAL</small></span><span>INTERACTIVE FLIGHT STUDY <i>01</i></span></footer>}
+      {!state.started && <footer className={styles.introFooter}>
+        <span><b>AIM</b> POINTER <i>·</i> <b>FIRE</b> LMB / C <i>·</i> <b>CRUISE</b> RMB <i>·</i> <b>SPEED</b> SCROLL <i>·</i> <b>KEYS</b> WASD + ARROWS</span>
+        <span>PLAYTEST <b>2113</b></span>
+      </footer>}
       {state.started && <>
         {/* A fresh mount per pause state, as on main: the desktop trackpad hooks keep per-session refs (capture, strokes) that
             must reset on resume. inputEpoch moves only in desktop mode; touch controls re-anchor themselves on rotation. */}

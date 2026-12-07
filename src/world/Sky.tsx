@@ -28,8 +28,8 @@ export function Sky() {
   }, [clouds]);
   const uniforms = useMemo(() => ({ uSun: { value: new Vector3(...SUN_DIRECTION) }, uClouds: { value: clouds }, uWind: { value: cloudLink.wind } }), [clouds]);
   useFrame((_, dt) => {
-    const { paused, reduced } = useGame.getState();
-    driftClouds(cloudLink.wind, dt, paused || reduced);
+    const { started, paused, reduced, journal, panel } = useGame.getState();
+    driftClouds(cloudLink.wind, dt, reduced || (paused && !(!started && !journal && !panel)));
   });
   return <mesh renderOrder={1} frustumCulled={false}>
     <sphereGeometry args={[700, 32, 16]} />

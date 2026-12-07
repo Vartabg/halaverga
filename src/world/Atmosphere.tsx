@@ -61,10 +61,12 @@ export function Water() {
     mesh.current?.position.set(camera.position.x, .1, camera.position.z);
     if (cloudLink.texture && uniforms.uClouds.value !== cloudLink.texture) uniforms.uClouds.value = cloudLink.texture;
     uniforms.uWind.value.copy(cloudLink.wind);
-    const { paused, reduced } = useGame.getState();
-    if (material.current && !paused) {
+    const { started, paused, reduced, journal, panel } = useGame.getState();
+    const liveTitle = !started && !journal && !panel;
+    if (material.current && (!paused || liveTitle)) {
       const step = Math.min(dt, .04);
       if (!reduced) material.current.uniforms.time.value += step;
+      if (paused) return;
       uniforms.wake.value.set(runtime.position.x, runtime.position.z);
       const vx = runtime.velocity.x, vz = runtime.velocity.z;
       const hSpeed = Math.hypot(vx, vz);

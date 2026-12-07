@@ -269,12 +269,12 @@ describe('ControlsPicker.module.css contract', () => {
     expect(css).toMatch(/\.sheet\{[^}]*overflow-y:auto;overscroll-behavior:contain/);
     expect(css).toMatch(/\.sheet\{[^}]*touch-action:pan-y/);
     expect(css).toMatch(/\.sheet\{[^}]*env\(safe-area-inset-left\),env\(safe-area-inset-right\)/);
-    expect(css).toMatch(/\.foot\{position:sticky;bottom:0;[^}]*background:#132a30/);
+    expect(css).toMatch(/\.foot\{position:sticky;bottom:0;[^}]*background:#131412/);
   });
-  it('checked rows and buttons are dark on lime; the trigger is ink on the dark pill; focus is visible', () => {
-    expect(css).toMatch(/\.trigger\[aria-expanded=true\]\{background:var\(--lime\);color:#1a3029/);
-    expect(css).toMatch(/\.trigger\{[^}]*background:#142d34c9/);
-    expect(css).toMatch(/\.badge\[data-badge=tried\]\{background:var\(--lime\)[^}]*color:#1a3029/);
+  it('checked rows and buttons are dark on accent; the trigger is ink on the dark pill; focus is visible', () => {
+    expect(css).toMatch(/\.trigger\[aria-expanded=true\]\{background:var\(--lime\);color:#14120e/);
+    expect(css).toMatch(/\.trigger\{[^}]*background:#111210d4/);
+    expect(css).toMatch(/\.badge\[data-badge=tried\]\{background:var\(--lime\)[^}]*color:#14120e/);
     expect(css).toMatch(/\.trigger:focus-visible\{outline:2px solid var\(--lime\)/);
     expect(css).toMatch(/\.row:has\(\.radio:focus-visible\)\{outline:3px solid var\(--lime\)/);
   });

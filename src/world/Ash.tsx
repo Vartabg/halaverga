@@ -60,10 +60,10 @@ export default function Ash() {
   useEffect(() => () => { geometry.dispose(); }, [geometry]);
   useEffect(() => () => material.dispose(), [material]);
   useFrame(({ camera }, dt) => {
-    const { paused, reduced } = useGame.getState();
+    const { started, paused, reduced, journal, panel } = useGame.getState();
     material.uniforms.uCam.value.copy(camera.position);
     material.uniforms.uSize.value = ASH.size * gl.getPixelRatio();
-    if (!paused && !reduced) material.uniforms.uTime.value += Math.min(dt, .04);
+    if (!reduced && (!paused || (!started && !journal && !panel))) material.uniforms.uTime.value += Math.min(dt, .04);
   });
   return <points geometry={geometry} material={material} frustumCulled={false} renderOrder={2} />;
 }

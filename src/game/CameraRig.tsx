@@ -9,6 +9,7 @@ import { useGame } from './store';
 import { boomBlocks } from './boomFilter';
 const rotation = new Euler(0, 0, 0, 'YXZ'), q = new Quaternion(), desired = new Vector3(), dir = new Vector3(), head = new Vector3();
 const shakeEuler = new Euler(0, 0, 0, 'YXZ'), shake = new Quaternion(), axis = new Vector3();
+const titlePos = new Vector3(), titleOff = new Vector3(), titleDir = new Vector3(), titleEuler = new Euler(0, 0, 0, 'YXZ'), titleQ = new Quaternion();
 // Speed-widened FOV, damped on its own so the ADS drop and shot punches never compound into the damp. Synced to c.fov on init.
 // Short landscape screens get a narrower hip FOV and a closer boom (cameraFx.shortWeight); a hip change shifts baseFov, never glides.
 let baseFov = NaN, lastHip = NaN, lastW = NaN;
@@ -17,6 +18,7 @@ const identity = { x: 0, y: 0, z: 0, w: 1 };
 export default function CameraRig() {
   const { world, rapier } = useRapier();
   const initialized = useRef(false), epoch = useRef(-1), marker = useRef<Mesh>(null);
+  const titleT = useRef(0), titleBlend = useRef(1);
   const boom = useRef(new Vector3()), probe = useMemo(() => new rapier.Ball(.28), [rapier]);
   useFrame(({ camera, invalidate, gl, size }, dt) => {
     const state = useGame.getState();
@@ -24,9 +26,10 @@ export default function CameraRig() {
     const persp = 'fov' in camera ? camera as PerspectiveCamera : null;
     const aspect = persp ? persp.aspect : 1, w = shortWeight(size.height, aspect), hip = hipFovFor(aspect, w);
     const resized = w !== lastW || hip !== lastHip;
-    // Paused, the view stays frozen, except that a rotation or resize re-frames it once at zero elapsed time (no damp or spring moves).
-    if (state.paused && initialized.current && !resized) return;
-    const elapsed = state.paused ? 0 : Math.min(dt, .05), shooter = runtime.shooter, fx = shooter.camFx, aim = shooter.aim, reduced = state.reduced;
+    const liveTitle = !state.started && !state.reduced && !state.journal && !state.panel;
+    // Paused, the view stays frozen, except a title-screen attract frame or a rotation/resize re-frame.
+    if (state.paused && initialized.current && !resized && !liveTitle) return;
+    const elapsed = (state.paused && !liveTitle) ? 0 : Math.min(dt, .05), shooter = runtime.shooter, fx = shooter.camFx, aim = shooter.aim, reduced = state.reduced;
     const blend = reduced ? 0 : aim.blend;
     // Recoil kick joins the view; an idle kick adds nothing (adding a literal 0 could turn -0 into +0).
     rotation.set(fx.kickP === 0 ? pose.viewPitch : pose.viewPitch + fx.kickP, fx.kickY === 0 ? pose.viewYaw : pose.viewYaw + fx.kickY, 0);
@@ -53,6 +56,30 @@ export default function CameraRig() {
     aim.valid = true;
     // Kill shake: rotation only (no roll, no translation), after the ray and cameraDistance are published.
     if (fx.trauma > 0 && !reduced) { shakeEuler.set(fx.shakeP, fx.shakeY, 0); camera.quaternion.multiply(shake.setFromEuler(shakeEuler)); }
+    // Live title-screen establishing angle (hero framed on the right third on desktop), smoothly gliding into chase on Begin.
+    if (!state.started) {
+      titleBlend.current = 1;
+      if (liveTitle) titleT.current += elapsed;
+    } else if (titleBlend.current > 0) {
+      if (reduced || shooter.input.fire || state.camera !== 'third' || state.paused) titleBlend.current = 0;
+      else { titleBlend.current *= Math.exp(-10 * elapsed); if (titleBlend.current < 1e-3) titleBlend.current = 0; }
+    }
+    if (titleBlend.current > 0 && state.camera === 'third') {
+      const wide = Math.max(0, Math.min(1, (aspect - .75) / .85)), t = titleT.current;
+      titleOff.set(-(0.25 + wide * 1.65) + Math.sin(t * .24) * (0.12 + wide * .35),
+        (0.75 - wide * .38) + Math.sin(t * .16) * .10, (5.4 - wide * 1.15) + Math.cos(t * .19) * .22);
+      const tLen = titleOff.length();
+      if (tLen > .05) {
+        titleDir.copy(titleOff).divideScalar(tLen);
+        const tHit = world.castShape(head, identity, titleDir, probe, .04, tLen, false, undefined, undefined, undefined, undefined, boomBlocks);
+        if (tHit) titleOff.setLength(Math.max(0, tHit.time_of_impact - .08));
+      }
+      titlePos.copy(head).add(titleOff);
+      titleEuler.set(-.055 + Math.cos(t * .17) * .012, pose.viewYaw + wide * .035 + Math.sin(t * .24) * .018, 0);
+      titleQ.setFromEuler(titleEuler);
+      if (titleBlend.current >= 1) { camera.position.copy(titlePos); camera.quaternion.copy(titleQ); }
+      else { camera.position.lerp(titlePos, titleBlend.current); camera.quaternion.slerp(titleQ, titleBlend.current); }
+    }
     if (persp) {
       const fresh = !initialized.current || !Number.isFinite(baseFov);
       if (fresh) baseFov = hip === CAM.hipFov ? persp.fov : hip;
@@ -75,7 +102,7 @@ export default function CameraRig() {
       resources.geometries = gl.info.memory.geometries; resources.textures = gl.info.memory.textures;
       for (const key of statKeys) runtime.peakResources[key] = Math.max(runtime.peakResources[key], runtime.resources[key]);
       invalidate();
-    }
+    } else if (liveTitle) invalidate();
   }, -10);
   return <mesh ref={marker} visible={false} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[.65, .82, 32]} /><meshBasicMaterial color="#e6ffc1" side={2} /></mesh>;
 }
