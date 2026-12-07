@@ -1,10 +1,7 @@
-// Cursor-aimed laser shooting for desktop Cursor mode (free + shooter): the visible pointer dictates the 3D shot ray through
-// the existing GestureTrack + aimedShot pipeline, while gently drifting flight outside a central deadzone. Pure, no React/three.
-import type { ShooterState } from './combat';
-import type { Vec } from './motion';
-import { aimed, holdAimed } from './gesture/aimedShot';
-import { aimFrameFrom, createAimFrame, labAimFrame, unproject } from './gesture/screenRay';
-import { pick } from './gesture/tapBlast';
+// Unified desktop Cursor aiming state (free + shooter): single authoritative aim ray through the live pointer, decoupled
+// from Gesture Lab touch-tap aimedShot/tapBlast. Supports seamless 'center' <-> 'cursor' switching and native 'click' fire.
+import { pressFire, releaseFire, type ShooterState, type Vec3 } from './combat';
+import { aimFrameFrom, createAimFrame, unproject, type ScreenRect } from './gesture/screenRay';
 import type { AimFrame } from './gesture/types';
 
 export type CursorAimEnv = {
@@ -14,13 +11,43 @@ export type CursorAimEnv = {
 
 /** Radial deadzone and quadratic steer ramp for Star Fox / Freelancer-style gentle drift while cruising. */
 export const CURSOR_STEER = { dead: 0.22, yawScale: 0.36, pitchScale: 0.68 } as const;
+/** Minimum pointer travel (CSS px) over the open scene to wake 'cursor' mode after keyboard recenter or resume. */
+export const CURSOR_WAKE_PX = 4;
 
-export const cursorState = { x: 0, y: 0, hasPos: false, firing: false };
+export const cursorAim = {
+  active: false,
+  overChrome: false,
+  outside: false,
+  x: 0,
+  y: 0,
+  dir: { x: 0, y: 0, z: -1 } as Vec3,
+  dirValid: false,
+  engaged: false,
+  firing: false,
+};
 
-const rayDir: Vec = { x: 0, y: 0, z: -1 };
-const fallbackFrame: AimFrame = createAimFrame();
+const canvasRect: ScreenRect = { left: 0, top: 0, width: 0, height: 0 };
+const frameScratch: AimFrame = createAimFrame();
+const anchor = { x: 0, y: 0, set: false };
+const raw = { x: 0, y: 0, set: false };
+const listeners = new Set<() => void>();
 
-export function isCursorAimActive(g: CursorAimEnv, isTouch: boolean): boolean {
+/** Registers a synchronous DOM updater for ShooterHud (zero React state, zero rAF lag). */
+export function subscribeCursorHud(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
+}
+
+function syncDom() {
+  if (typeof document !== 'undefined') {
+    const html = document.documentElement;
+    if (cursorAim.active && !cursorAim.overChrome && !cursorAim.outside) html.dataset.cursorAim = '';
+    else delete html.dataset.cursorAim;
+  }
+  for (const fn of listeners) fn();
+}
+
+export function isCursorAimEnv(g: CursorAimEnv, isTouch: boolean): boolean {
   return !isTouch && g.started && !g.paused && g.shooter && g.controlLab === 'standard'
     && g.desktopMode === 'trackpad' && g.trackpadSteering === 'free';
 }
@@ -39,50 +66,109 @@ export function cursorSteer(x: number, y: number, width: number, height: number)
   };
 }
 
-function frameFor(s: ShooterState, t: number): AimFrame {
-  if (labAimFrame.t > 0) return labAimFrame;
-  const width = typeof innerWidth === 'number' && innerWidth > 0 ? innerWidth : 1280;
-  const height = typeof innerHeight === 'number' && innerHeight > 0 ? innerHeight : 720;
-  return aimFrameFrom(s.aim, { left: 0, top: 0, width, height }, t, fallbackFrame);
+function updateRay(s: ShooterState) {
+  if (!cursorAim.active || !s.aim.valid) { cursorAim.dirValid = false; return; }
+  const rect: ScreenRect = canvasRect.width > 0 && canvasRect.height > 0
+    ? canvasRect
+    : {
+      left: 0, top: 0,
+      width: typeof innerWidth === 'number' && innerWidth > 0 ? innerWidth : 1280,
+      height: typeof innerHeight === 'number' && innerHeight > 0 ? innerHeight : 720,
+    };
+  aimFrameFrom(s.aim, rect, 0, frameScratch);
+  unproject(frameScratch, cursorAim.x, cursorAim.y, cursorAim.dir);
+  cursorAim.dirValid = true;
 }
 
-function applyCursorRay(x: number, y: number, t: number, s: ShooterState) {
-  if (!s.aim.valid) return;
-  const f = frameFor(s, t);
-  unproject(f, x, y, rayDir);
-  const drone = pick(x, y, t, s.targets, s.drones.count);
-  holdAimed(s, rayDir, drone, false);
+/** Seeds the last raw pointer position (e.g. clicking Begin/Resume) so stationary compatibility moves never wake cursor mode. */
+export function noteRawPointer(x: number, y: number) {
+  raw.x = x; raw.y = y; raw.set = true;
 }
 
-export function startCursorFire(x: number, y: number, t: number, s: ShooterState) {
-  cursorState.x = x; cursorState.y = y; cursorState.hasPos = true; cursorState.firing = true;
-  if (s.weapon.lock === 0) applyCursorRay(x, y, t, s);
+export function moveCursorPointer(x: number, y: number, s: ShooterState, overChrome: boolean): boolean {
+  if (overChrome) {
+    raw.x = x; raw.y = y; raw.set = true;
+    cursorAim.overChrome = true; cursorAim.outside = false;
+    if (!cursorAim.active) { anchor.x = x; anchor.y = y; anchor.set = true; }
+    syncDom();
+    return false;
+  }
+  const wasHidden = cursorAim.overChrome || cursorAim.outside;
+  cursorAim.overChrome = false; cursorAim.outside = false;
+  if (!cursorAim.active) {
+    if (anchor.set && Math.hypot(x - anchor.x, y - anchor.y) < CURSOR_WAKE_PX) {
+      raw.x = x; raw.y = y; raw.set = true;
+      if (wasHidden) syncDom();
+      return false;
+    }
+    if (!anchor.set && raw.set && Math.hypot(x - raw.x, y - raw.y) < CURSOR_WAKE_PX) {
+      anchor.x = raw.x; anchor.y = raw.y; anchor.set = true;
+      if (wasHidden) syncDom();
+      return false;
+    }
+    cursorAim.active = true; anchor.set = false;
+  }
+  raw.x = x; raw.y = y; raw.set = true;
+  cursorAim.x = x; cursorAim.y = y;
+  updateRay(s);
+  syncDom();
+  return true;
 }
 
-export function moveCursorAim(x: number, y: number, t: number, s: ShooterState) {
-  cursorState.x = x; cursorState.y = y; cursorState.hasPos = true;
-  if (cursorState.firing && s.weapon.lock === 0) applyCursorRay(x, y, t, s);
+export function leaveCursorWindow() {
+  cursorAim.outside = true;
+  syncDom();
 }
 
-export function refreshCursorAim(t: number, s: ShooterState, active = true) {
-  if (!cursorState.firing || !cursorState.hasPos) return;
-  if (!active) { cancelCursorFire(s); return; }
-  if (s.weapon.lock === 0) applyCursorRay(cursorState.x, cursorState.y, t, s);
+export function recenterCursorAim() {
+  cursorAim.active = false; cursorAim.dirValid = false;
+  cursorAim.overChrome = false; cursorAim.outside = false; cursorAim.engaged = false;
+  if (raw.set) { anchor.x = raw.x; anchor.y = raw.y; anchor.set = true; } else anchor.set = false;
+  syncDom();
 }
 
-/** Ends a cursor-aimed press cleanly, guaranteeing at least 1 shot for single-frame clicks. */
+export function syncCursorRay(s: ShooterState, rect: ScreenRect, allowed: boolean) {
+  if (rect.width > 0 && rect.height > 0) {
+    canvasRect.left = rect.left; canvasRect.top = rect.top;
+    canvasRect.width = rect.width; canvasRect.height = rect.height;
+  }
+  if (!allowed) {
+    const changed = cursorAim.active || cursorAim.overChrome || cursorAim.outside;
+    if (cursorAim.firing) cancelCursorFire(s);
+    cursorAim.active = false; cursorAim.overChrome = false; cursorAim.outside = false;
+    cursorAim.dirValid = false; cursorAim.engaged = false;
+    if (changed) syncDom();
+    return;
+  }
+  cursorAim.engaged = cursorAim.active && (s.input.fire || s.aim.blend > 0 || s.aim.fireHold > 0);
+  updateRay(s);
+}
+
+export function startCursorFire(x: number, y: number, s: ShooterState) {
+  cursorAim.active = true; cursorAim.overChrome = false; cursorAim.outside = false;
+  anchor.set = false; raw.x = x; raw.y = y; raw.set = true;
+  cursorAim.x = x; cursorAim.y = y; cursorAim.firing = true; cursorAim.engaged = true;
+  updateRay(s);
+  pressFire(s, 'click');
+  syncDom();
+}
+
 export function endCursorFire(s: ShooterState) {
-  if (!cursorState.firing) return;
-  cursorState.firing = false;
-  if (aimed.active && aimed.sustained) aimed.n = Math.max(1, s.weapon.shots - aimed.startShots);
+  if (!cursorAim.firing) return;
+  cursorAim.firing = false;
+  releaseFire(s, 'click');
 }
 
-/** Aborts cursor-aimed fire immediately without queuing a stray shot (pause, blur, mode switch). */
 export function cancelCursorFire(s: ShooterState) {
-  cursorState.firing = false;
-  holdAimed(s, rayDir, -1, true);
+  if (!cursorAim.firing) return;
+  cursorAim.firing = false;
+  releaseFire(s, 'click');
 }
 
-export function resetCursorAim() {
-  cursorState.x = 0; cursorState.y = 0; cursorState.hasPos = false; cursorState.firing = false;
+export function resetCursorAim(s?: ShooterState) {
+  if (s) cancelCursorFire(s); else cursorAim.firing = false;
+  cursorAim.active = false; cursorAim.overChrome = false; cursorAim.outside = false;
+  cursorAim.dirValid = false; cursorAim.engaged = false; cursorAim.x = 0; cursorAim.y = 0;
+  anchor.set = false; raw.set = false; canvasRect.width = 0; canvasRect.height = 0;
+  syncDom();
 }

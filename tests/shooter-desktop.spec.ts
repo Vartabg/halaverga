@@ -115,6 +115,33 @@ test('free + blaster: W in hover cruises, LMB fires at cursor while cruising, RM
   expect(errors).toEqual([]);
 });
 
+test('free + blaster: Arrow keys snap reticle back to exact center, ignore 2 px jitter, and C fires centered', async ({ page }) => {
+  const errors = errorsOf(page); await begin(page, '/?trackpad=free');
+  const h = hud(page);
+  await expect(h).toHaveAttribute('data-aim-mode', 'center');
+  await page.mouse.move(360, 290, { steps: 5 });
+  await expect(h).toHaveAttribute('data-aim-mode', 'cursor');
+  const cursorBox = await h.evaluate(el => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top) }; });
+  expect(cursorBox).toEqual({ x: 360, y: 290 });
+  // Arrow key switches cleanly back to centered keyboard aim
+  await page.keyboard.press('ArrowLeft');
+  await expect(h).toHaveAttribute('data-aim-mode', 'center');
+  expect(await page.evaluate(() => document.documentElement.hasAttribute('data-cursor-aim'))).toBe(false);
+  const centerBox = await h.evaluate(el => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top) }; });
+  const vp = page.viewportSize()!;
+  expect(Math.abs(centerBox.x - vp.width / 2)).toBeLessThanOrEqual(1);
+  expect(Math.abs(centerBox.y - vp.height / 2)).toBeLessThanOrEqual(1);
+  // 2 px desk jitter does not steal keyboard center aim
+  await page.mouse.move(362, 290);
+  await expect(h).toHaveAttribute('data-aim-mode', 'center');
+  await page.keyboard.down('KeyC'); await expect.poll(() => shots(page)).toBeGreaterThan(1);
+  await page.keyboard.up('KeyC');
+  // Real mouse movement (> 4 px) wakes cursor mode cleanly
+  await page.mouse.move(395, 290, { steps: 3 });
+  await expect(h).toHaveAttribute('data-aim-mode', 'cursor');
+  expect(errors).toEqual([]);
+});
+
 test('Flow: C fires while the brake is held', async ({ page }) => {
   const errors = errorsOf(page); await beginFlow(page);
   await page.mouse.down(); await page.keyboard.down('KeyC');

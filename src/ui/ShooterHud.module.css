@@ -3,7 +3,7 @@
 .hud span,.hud i,.hud b{position:absolute;left:0;top:0;display:block}
 .cross{position:absolute;left:0;top:0;color:#f4fff4;filter:drop-shadow(0 0 1px var(--edge)) drop-shadow(0 0 .5px var(--edge))}
 .cross[data-acquired=true]{color:#ffb347}
-.dot{width:3px;height:3px;margin:-1.5px 0 0 -1.5px;border-radius:50%;background:currentColor}
+.dot{width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:currentColor}
 .tick{width:2px;height:8px;margin:-4px 0 0 -1px;background:currentColor;transform:rotate(var(--a)) translateY(calc(-1 * (var(--r) + 4px)))}
 .blocked{display:none!important}
 .cross[data-blocked=true] .dot{display:none}
@@ -47,6 +47,6 @@
    (tapMark.ts sets the variables) and start at the centre. */
 :global(html[data-controls]) .hud,:global(html[data-input=touch][data-touch-blast]) .hud{left:var(--lab-tap-x,50%);top:var(--lab-tap-y,50%)}
 :global(html[data-controls]) .cross,:global(html[data-input=touch][data-touch-blast]) .cross{display:none}
-/* Desktop Cursor mode (free + blaster): the reticle and hit marker follow the live mouse/trackball pointer. */
-:global(html[data-cursor-aim]:not([data-input=touch])) .hud{left:var(--lab-tap-x,50%);top:var(--lab-tap-y,50%)}
-:global(html[data-cursor-aim]:not([data-input=touch]) [data-testid="flight-surface"]){cursor:crosshair}
+/* Desktop Cursor mode (free + blaster): single unified reticle at exact pointer coords, no double OS cursor. */
+:global(html[data-cursor-aim]:not([data-input=touch])) .hud{position:fixed;left:0;top:0;will-change:transform;transition:none}
+:global(html[data-cursor-aim]:not([data-input=touch]) [data-testid="flight-surface"]){cursor:none}

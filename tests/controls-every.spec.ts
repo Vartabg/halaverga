@@ -28,7 +28,7 @@ async function expectLayer(page: Page, id: ControlId) {
   await expect(page.getByTestId('flight-surface')).toHaveCount(lab ? 0 : 1);
   if (id === 'one-finger' || id === 'cursor') await expect(page.getByTestId('flight-surface')).toHaveAttribute('data-scheme', 'classic');
   if (id === 'twin-stick') await expect(page.getByTestId('flight-surface')).toHaveAttribute('data-scheme', 'twin');
-  if (id === 'cursor') await expect(hint).toContainText('SPACE TO FLY');
+  if (id === 'cursor') await expect(hint).toContainText('CLICK TO FIRE');
   if (id === 'captured') await expect(hint).toContainText('CLICK TO FLY');
   if (id === 'one-finger-keys') await expect(page.getByTestId('simple-trackpad-hud').or(page.getByTestId('controls-hint')).first()).toBeVisible();
   if (id === 'mouse-keys' || lab) await expect(page.locator('[class*="trackpadHint"], [data-testid=simple-trackpad-hud], [data-testid=flow-hud]')).toHaveCount(0);

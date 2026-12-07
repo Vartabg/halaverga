@@ -96,9 +96,9 @@ export function stepShooter(s: ShooterState, sim: DroneSim, mem: AssistMemory, w
     const n = advanceWeapon(w, input.fire, input.pressSerial, dt);
     advanceBurst(burst, s, n);
     if (w.justOverheated) {
-      pushEvent(s, 'overheat', muzzleFrom(s, ctx, a.dir), a.origin, null); audio('overheat', 0, 1, 0); releaseFire(s, 'tap');
+      pushEvent(s, 'overheat', muzzleFrom(s, ctx, shotDirOf(s)), a.origin, null); audio('overheat', 0, 1, 0); releaseFire(s, 'tap');
     }
-    if (w.justVented) { pushEvent(s, 'vent', muzzleFrom(s, ctx, a.dir), a.origin, null); audio('vent', 0, 1, 0); }
+    if (w.justVented) { pushEvent(s, 'vent', muzzleFrom(s, ctx, shotDirOf(s)), a.origin, null); audio('vent', 0, 1, 0); }
     // e. Shots, against targets built from where the drones are drawn now (last frame's advance).
     if (n > 0) count = buildTargets(s);
     for (let k = 0; k < n; k++) shotKind = fireShot(s, sim, world, ctx, audio, rng, count).kind;
@@ -126,6 +126,6 @@ export function stepShooter(s: ShooterState, sim: DroneSim, mem: AssistMemory, w
     else if ((blockTick ^= 1) === 1) a.blocked = muzzleBlocked(s, world, m);
   } else a.blocked = false;
   // h. Assist and camera effects.
-  advanceAssist(s, mem, a.origin, a.dir, a.fov, ctx.strength, dt);
+  advanceAssist(s, mem, a.origin, shotDirOf(s), a.fov, ctx.strength, dt);
   advanceCamFx(fx, dt, ctx.reduced, s.clock);
 }

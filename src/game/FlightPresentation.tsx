@@ -8,6 +8,7 @@ import { useGame } from './store';
 import { touchMode } from './pointerMode';
 import { gesture } from './gesture/bus';
 import { aimFacing, labFacing } from './gesture/aimFacing';
+import { cursorAim } from './cursorAim';
 const rendered = new Vector3(), head = { x: 0, y: 0, z: 0 }, facing = { yaw: 0, pitch: 0 };
 const FACING_REST = { yaw: FACING.yaw, up: FACING.pitchUp, down: FACING.pitchDown };
 export default function FlightPresentation() {
@@ -41,8 +42,9 @@ export default function FlightPresentation() {
     target.aim = state.shooter ? aimDemand(runtime.shooter) : 0;
     // Twin-stick touch: the right thumb aims all the time, so the view settles at the fast combat rate.
     target.combat = state.shooter && aim.combat || touchMode() && state.touchScheme === 'twin';
-    // Gesture Lab: the facing bounds (path or aimed burst), the aimed shot's offset from the view, and the body roll.
+    // Gesture Lab & Cursor aim: the facing bounds (path or aimed), the aimed shot's offset from the view, and the body roll.
     const lab = gesture.scheme !== 'off';
+    cursorAim.engaged = cursorAim.active && (target.aim > 0 || aim.fireHold > 0 || aim.blend > 0);
     target.facing = labFacing(); target.spin = lab ? gesture.spin : 0;
     head.x = rendered.x; head.y = rendered.y + CHASE_HEAD; head.z = rendered.z;
     aimFacing(runtime.shooter, head, runtime.yaw, runtime.pitch, facing);

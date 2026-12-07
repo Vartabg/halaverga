@@ -7,6 +7,8 @@ import { guarded } from '@/game/shooterFault';
 import { cannonLink } from '@/world/cannonContract';
 import { useGame } from '@/game/store';
 import { touchMode } from '@/game/pointerMode';
+import { cursorAim, subscribeCursorHud } from '@/game/cursorAim';
+import { shotDirOf } from '@/game/gesture/aimedShot';
 import { MARKER_T, chainLabel, crossScale, crosshairRadius, heatColor, markerState, pipAngle, ventState, type Marker, type MarkerKind } from './hudTimeline';
 import ControlsHint from './ControlsHint';
 import styles from './ShooterHud.module.css';
@@ -52,8 +54,9 @@ export default function ShooterHud() {
         if (e.kind !== kind) markEl.dataset.kind = e.kind;
         kind = e.kind; kindT = e.t; if (e.kind === 'kill') pendingKill = true;
       } else if (e.kind === 'telegraph') {
-        const a = s.aim, x = e.from.x - a.origin.x, y = e.from.y - a.origin.y, z = e.from.z - a.origin.z;
-        el.style.setProperty('--pip', pipAngle(x * a.right.x + y * a.right.y + z * a.right.z, x * a.up.x + y * a.up.y + z * a.up.z) + 'rad');
+        const a = s.aim, d = shotDirOf(s), x = e.from.x - a.origin.x, y = e.from.y - a.origin.y, z = e.from.z - a.origin.z;
+        const along = x * d.x + y * d.y + z * d.z, px = x - d.x * along, py = y - d.y * along, pz = z - d.z * along;
+        el.style.setProperty('--pip', pipAngle(px * a.right.x + py * a.right.y + pz * a.right.z, px * a.up.x + py * a.up.y + pz * a.up.z) + 'rad');
         pipT = e.t;
       }
     };
@@ -98,6 +101,17 @@ export default function ShooterHud() {
       }
       if (st.shots !== shotsSeen) { if (st.shots > shotsSeen && !(mutedNudged && silentNudged)) nudge(); shotsSeen = st.shots; }
     });
+    const syncReticle = () => {
+      if (cursorAim.active && !touchMode()) {
+        el.style.transform = `translate3d(${cursorAim.x}px, ${cursorAim.y}px, 0)`;
+        el.style.opacity = cursorAim.overChrome || cursorAim.outside ? '0' : '';
+      } else {
+        if (el.style.transform) el.style.transform = '';
+        if (el.style.opacity) el.style.opacity = '';
+      }
+    };
+    const unsubCursor = subscribeCursorHud(syncReticle);
+    syncReticle();
     let raf = 0;
     const frame = (now: number) => { raf = requestAnimationFrame(frame); body(now, 0); };
     raf = requestAnimationFrame(frame);
@@ -105,12 +119,13 @@ export default function ShooterHud() {
       const d = el.dataset, st = s.stats, a = s.aim, w = s.weapon;
       d.shots = String(st.shots); d.hits = String(st.hits); d.kills = String(st.kills); d.aiming = String(a.blend > .5);
       d.heat = String(Math.round(w.heat / HEAT.max * 100)); d.locked = String(w.lock > 0); d.acquired = String(a.acquired); d.fov = a.fov.toFixed(1);
+      d.aimMode = cursorAim.active && !touchMode() ? 'cursor' : 'center';
       // The arm cannon for the browser specs: none, ready (parented, hand still shown) or shown (hand hidden, cannon drawn).
       d.cannon = cannonLink.ready ? cannonLink.handHidden ? 'shown' : 'ready' : 'none';
     };
     stamp();
     const timer = setInterval(stamp, 100);
-    return () => { cancelAnimationFrame(raf); clearInterval(timer); };
+    return () => { unsubCursor(); el.style.transform = ''; el.style.opacity = ''; cancelAnimationFrame(raf); clearInterval(timer); };
   }, []);
   return <>
     <div ref={root} className={styles.hud} aria-hidden="true" data-testid="shooter-hud">

@@ -2,6 +2,7 @@
 // along the camera ray. The camera sits right of and behind the hero, so a near drone 45 deg off-centre on screen is more than 45
 // deg off the hero's heading; aiming the chest at the drone keeps the arm cannon inside its reach. Pure and landing-safe.
 import type { ShooterState } from '../combat';
+import { cursorAim } from '../cursorAim';
 import type { Vec } from '../motion';
 import { angleDelta } from '../presentation';
 import { aimed } from './aimedShot';
@@ -11,11 +12,20 @@ import { gesture, type GestureFacing } from './bus';
 export const MISS_REACH = 30;
 export type AimFacing = { yaw: number; pitch: number };
 
-/** Yaw and pitch of the aimed target from `head`, relative to the view (0, 0 while no aimed burst runs). Writes and returns out. */
+/** Yaw and pitch of the aimed target from `head`, relative to the view (0, 0 while centred or idle). Writes and returns out. */
 export function aimFacing(s: Pick<ShooterState, 'aim' | 'targets'>, head: Vec, viewYaw: number, viewPitch: number, out: AimFacing): AimFacing {
   out.yaw = 0; out.pitch = 0;
-  if (!aimed.active) return out;
-  const d = aimed.drone, g = d >= 0 && d < s.targets.length && s.targets[d].alive ? s.targets[d].c : null, o = s.aim.origin, r = aimed.dir;
+  let g: Vec | null = null, r: Vec | null = null;
+  if (aimed.active) {
+    const d = aimed.drone;
+    g = d >= 0 && d < s.targets.length && s.targets[d].alive ? s.targets[d].c : null;
+    r = aimed.dir;
+  } else if (cursorAim.active && cursorAim.dirValid && cursorAim.engaged) {
+    const d = s.aim.target;
+    g = d >= 0 && d < s.targets.length && s.targets[d].alive ? s.targets[d].c : null;
+    r = cursorAim.dir;
+  } else return out;
+  const o = s.aim.origin;
   const x = (g ? g.x : o.x + r.x * MISS_REACH) - head.x, y = (g ? g.y : o.y + r.y * MISS_REACH) - head.y, z = (g ? g.z : o.z + r.z * MISS_REACH) - head.z;
   const h = Math.hypot(x, z);
   if (!(h > 1e-6)) return out;
@@ -25,8 +35,8 @@ export function aimFacing(s: Pick<ShooterState, 'aim' | 'targets'>, head: Vec, v
 }
 
 /**
- * The facing bounds FlightPresentation hands the pose: 2 (FACING_AIM) while an aimed burst runs, whatever the scheme's step wrote
- * to gesture.facing that frame (Brush writes 0 and Draw's follower 1 on every step, after aimedShot set 2); otherwise the scheme's
- * own facing; 0 outside the lab.
+ * The facing bounds FlightPresentation hands the pose: 2 (FACING_AIM) while an aimed burst or engaged cursor shot runs;
+ * otherwise the scheme's own facing; 0 outside the lab.
  */
-export const labFacing = (): GestureFacing => (aimed.active ? 2 : gesture.scheme === 'off' ? 0 : gesture.facing);
+export const labFacing = (): GestureFacing =>
+  (aimed.active || (cursorAim.active && cursorAim.engaged) ? 2 : gesture.scheme === 'off' ? 0 : gesture.facing);

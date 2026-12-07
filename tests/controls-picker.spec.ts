@@ -15,7 +15,7 @@ const hint = (p: Page) => p.locator('[class*="trackpadHint"]');
 type Layer = (p: Page) => Promise<void>;
 const none = (p: Page) => expect(p.locator('[class*="trackpadHint"], [data-testid=simple-trackpad-hud], [data-testid=flow-hud]')).toHaveCount(0);
 const LAYERS: Record<string, { save: Record<string, unknown>; layer: Layer }> = {
-  cursor: { save: { controlLab: 'standard', desktopMode: 'trackpad', trackpadSteering: 'free' }, layer: async p => { await expect(p.getByTestId('flight-surface')).toHaveAttribute('data-scheme', 'classic'); await expect(hint(p)).toContainText('SPACE TO FLY'); } },
+  cursor: { save: { controlLab: 'standard', desktopMode: 'trackpad', trackpadSteering: 'free' }, layer: async p => { await expect(p.getByTestId('flight-surface')).toHaveAttribute('data-scheme', 'classic'); await expect(hint(p)).toContainText('CLICK TO FIRE'); } },
   'one-finger-keys': { save: { controlLab: 'standard', desktopMode: 'trackpad', trackpadSteering: 'simple' }, layer: p => expect(p.getByTestId('simple-trackpad-hud').or(p.getByTestId('controls-hint')).first()).toBeVisible() }, // the hud steps aside while the blaster's controls hint teaches (SimpleTrackpadHud)
   flow: { save: { controlLab: 'standard', desktopMode: 'trackpad', trackpadSteering: 'flow' }, layer: p => expect(p.getByTestId('flow-hud')).toHaveCount(1) },
   captured: { save: { controlLab: 'standard', desktopMode: 'trackpad', trackpadSteering: 'captured' }, layer: p => expect(hint(p)).toContainText('CLICK TO FLY') },

@@ -19,7 +19,7 @@ test('Cursor is the default: the free-cursor surface, no lab surface or data-con
   await isCurrent(page, 'Cursor');
   expect(await controls(page)).toBeNull();
   expect(await controlId(page)).toBe('cursor');
-  await expect(page.locator('[class*="trackpadHint"]')).toHaveText('SPACE TO FLY · CLICK TO FIRE · DRAG TO LOOK');
+  await expect(page.locator('[class*="trackpadHint"]')).toHaveText('CLICK TO FIRE · RIGHT-CLICK FLY · RIGHT-DRAG LOOK');
   expect(t.errors).toEqual([]); await t.context.close();
 });
 

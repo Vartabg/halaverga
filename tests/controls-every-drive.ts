@@ -92,13 +92,13 @@ export const DRIVES: Record<ControlId, (d: Drive) => Promise<string>> = {
     await expect.poll(() => speed(page)).toBeGreaterThan(6);
     await page.mouse.move(1000, 380, { steps: 10 });
     await expect.poll(() => heading(page)).toBeLessThan(h0 - .2);
-    await page.mouse.click(1000, 380); // a click brakes the cruise; the next click, hovering, fires
+    await page.mouse.click(1000, 380, { button: 'right' }); // right-click brakes the cruise; left-click fires at cursor
     await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'false');
     await expect.poll(() => speed(page)).toBeLessThan(.3);
     const before = await shots(page);
     await page.mouse.click(1000, 380);
     await expect.poll(() => shots(page), { timeout: 3000 }).toBeGreaterThan(before);
-    return 'W cruised, the cursor steered, a click braked, a click fired';
+    return 'W cruised, the cursor steered, right-click braked, left-click fired';
   },
   async 'one-finger-keys'({ page }) {
     await page.mouse.click(720, 450);
@@ -138,10 +138,12 @@ export const DRIVES: Record<ControlId, (d: Drive) => Promise<string>> = {
     const h0 = await heading(page);
     await page.mouse.move(820, 500, { steps: 10 });
     await expect.poll(() => heading(page)).toBeLessThan(h0 - .2);
+    const before = await shots(page);
     await page.mouse.down(); await page.mouse.up();
-    await expect.poll(() => locked(page)).toBe(false);
+    await expect.poll(() => shots(page), { timeout: 3000 }).toBeGreaterThan(before);
+    await page.mouse.click(820, 500, { button: 'right' });
     await expect.poll(() => speed(page)).toBeLessThan(.3);
-    return 'a click cruised and hid the pointer, moving steered, a click gave it back';
+    return 'a click cruised and locked, moving steered, left-click fired, right-click hovered';
   },
   async 'mouse-keys'({ page }) {
     await page.mouse.click(720, 500);

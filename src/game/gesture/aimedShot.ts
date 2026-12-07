@@ -3,6 +3,7 @@
 // over cleanly. trackAimed() runs before advanceWeapon each frame and is the ONLY place that releases 'gesture'. Pure, landing-safe:
 // plain {x,y,z}, no three.js; one module-level state, like burst.ts.
 import { pressFire, releaseFire, type ShooterState, type Vec3 } from '../combat';
+import { cursorAim } from '../cursorAim';
 import { gesture, type GestureFacing } from './bus';
 import { BURST_SHOTS, LOCK_MAX } from './tuning';
 
@@ -119,5 +120,6 @@ export function trackAimed(s: ShooterState): boolean {
   if (a.drone >= 0) aimAt(s, a.drone);
   return true;
 }
-/** The direction shots, the arm and perception follow: the aimed ray while an aimed burst runs, else the view centre. */
-export const shotDirOf = (s: ShooterState): Vec3 => aimed.active ? aimed.dir : s.aim.dir;
+/** The direction shots, assist, the arm and perception follow: Gesture Lab aimed ray, desktop Cursor ray, or view centre. */
+export const shotDirOf = (s: ShooterState): Vec3 =>
+  aimed.active ? aimed.dir : cursorAim.active && cursorAim.dirValid ? cursorAim.dir : s.aim.dir;

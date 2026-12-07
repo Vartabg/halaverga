@@ -6,10 +6,9 @@ import { begin, heading, resume, seed, shots, speed, telemetry } from './shooter
 // and W (in the air) or Space starts flying. Seeded with Garo's live save: the 'simple' default from before controls version 4.
 // A non-touch desktop (hasTouch false) at a full desktop size and at his 325 px Claude pane.
 const GARO = { trackpadSteering: 'simple', controlsVersion: 3, hintProgress: { touch: 0, simple: 0, mouse: 0 } };
-const GROUND = 'SPACE TO FLY · CLICK TO FIRE · DRAG TO LOOK';
-// Hovering: W or Space flies; with a surface in reach Space lands, so the pill names only W.
-const HOVER = /^(W OR SPACE TO FLY|W TO FLY · SPACE TO LAND) · CLICK TO FIRE · DRAG TO LOOK$/;
-const CRUISE = 'MOVE TO STEER · SCROLL FOR SPEED · CLICK TO HOVER · HOLD C TO FIRE';
+const GROUND = 'CLICK TO FIRE · RIGHT-CLICK FLY · RIGHT-DRAG LOOK';
+const HOVER = /^CLICK TO FIRE · RIGHT-CLICK FLY · (SPACE LAND · )?RIGHT-DRAG LOOK$/;
+const CRUISE = 'POINT TO AIM + STEER · CLICK FIRE · RIGHT-CLICK HOVER · SCROLL';
 const pill = (p: Page) => p.locator('[class*="trackpadHint"]');
 const scene = (p: Page) => p.getByTestId('flight-surface');
 const locked = (p: Page) => p.evaluate(() => !!document.pointerLockElement);
@@ -23,7 +22,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 325, height: 928 
     await seed(page, GARO); await begin(page);
     // Points in the open scene, clear of the header and the Lift/Land button at both sizes.
     const w = viewport.width, h = viewport.height;
-    const a = { x: Math.round(w * .5), y: Math.round(h * .38) }, b = { x: Math.round(w * .5) + 100, y: a.y }, c = { x: a.x, y: Math.round(h * .45) };
+    const a = { x: Math.round(w * .5), y: Math.round(h * .38) }, b = { x: Math.round(w * .82), y: a.y }, c = { x: a.x, y: Math.round(h * .45) };
 
     // On the ground: the ground pill, no simple-profile panel or hint series, and the aim cursor.
     await expect(pill(page)).toHaveText(GROUND);
@@ -31,16 +30,22 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 325, height: 928 
     await expect(page.getByTestId('controls-hint')).toHaveCount(0);
     await expect(page.getByTestId('simple-trackpad-hud')).toHaveCount(0);
     await expect(scene(page)).toHaveAttribute('data-hover-fire', 'true');
+    await expect(page.getByTestId('shooter-hud')).toHaveAttribute('data-aim-mode', 'center');
     expect(await scene(page).evaluate(e => getComputedStyle(e).cursor)).not.toBe('none');
     expect(await page.evaluate(() => document.documentElement.dataset.playing ?? null)).toBeNull();
 
-    // A clean click is exactly one shot, never a pointer lock, never a takeoff.
+    // A clean click is exactly one shot, activates cursor aim, never locks, never takes off.
     await page.mouse.move(a.x, a.y); await page.mouse.click(a.x, a.y);
     await expect.poll(() => shots(page)).toBe(1);
+    await expect(page.getByTestId('shooter-hud')).toHaveAttribute('data-aim-mode', 'cursor');
     await settle(page); expect(await shots(page)).toBe(1);
     expect(await locked(page)).toBe(false);
     await expect(telemetry(page)).toHaveAttribute('data-flying', 'false');
     await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'false');
+
+    // Arrow key cleanly recenters aim to center mode.
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByTestId('shooter-hud')).toHaveAttribute('data-aim-mode', 'center');
 
     // Space lifts and cruises.
     await page.keyboard.press('Space');
@@ -55,16 +60,15 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 325, height: 928 
     await page.mouse.move(b.x, b.y, { steps: 10 });
     await expect.poll(() => heading(page)).toBeLessThan(before - .2);
 
-    // A click while cruising brakes to hover with no shot.
+    // A right-click while cruising brakes to hover with no shot.
     const fired = await shots(page);
-    await page.mouse.click(b.x, b.y);
+    await page.mouse.click(b.x, b.y, { button: 'right' });
     await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'false');
     await expect.poll(() => speed(page)).toBeLessThan(.3);
     await expect(telemetry(page)).toHaveAttribute('data-flying', 'true');
     await settle(page); expect(await shots(page)).toBe(fired);
     await expect(pill(page)).toHaveText(HOVER);
     await expect(scene(page)).toHaveAttribute('data-hover-fire', 'true');
-    expect(await scene(page).evaluate(e => getComputedStyle(e).cursor)).not.toBe('none');
 
     // Hovering: the pointer moves without a press (tracked, no look), then W cruises again with no jump on the first move.
     const hover = await heading(page);
@@ -75,10 +79,10 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 325, height: 928 
     await settle(page); const cruiseStart = await heading(page);
     await page.mouse.move(c.x + 2, c.y); await settle(page);
     expect(Math.abs(await heading(page) - cruiseStart)).toBeLessThan(.05);
-    // The cruise stays on after W is released, as the old click cruise did.
+    // The cruise stays on after W is released, and right-click brakes.
     await page.keyboard.up('KeyW'); await page.waitForTimeout(300);
     await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'true');
-    await page.mouse.click(c.x + 2, c.y);
+    await page.mouse.click(c.x + 2, c.y, { button: 'right' });
     await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'false');
 
     // Flight settings: the saved 'simple' default came back as the free cursor. Closing returns focus to the scene, so Space
@@ -96,7 +100,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 325, height: 928 
     const landable = await page.getByText('SURFACE IN REACH · LAND').isVisible();
     if (!landable) await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'true');
     if (await scene(page).getAttribute('data-trackpad-active') === 'true') {
-      await page.mouse.click(c.x, c.y); await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'false');
+      await page.mouse.click(c.x, c.y, { button: 'right' }); await expect(scene(page)).toHaveAttribute('data-trackpad-active', 'false');
     }
 
     // No touch layer, touch cluster, fixed page or sound popup on a non-touch desktop.
