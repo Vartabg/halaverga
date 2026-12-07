@@ -5,12 +5,14 @@ import { Euler, MeshLambertMaterial, Quaternion, RepeatWrapping, SRGBColorSpace,
 import { FRAME_GROUPS } from '@/game/combat';
 import { SKYLINE, glslVec3 } from './atmospherePalette';
 import { makeField } from './fieldData';
+import { setWaterMapLayer } from './waterMap';
 
 /** The flyable ruins' surface: the city's concrete photo under the baked ruin colours, lit by the scene (tone mapped like the city),
  * with the far skyline's cheap touches on wall faces (aWall): a grid of empty, black window holes, blown-out blocks, soot climbing
  * above burned floors and rust bleeding from the sills; a dark wet band and scum at the waterline. No loops, no extra textures. */
 export function fieldMaterial(map: Texture) {
   const material = new MeshLambertMaterial({ vertexColors: true, map });
+  material.customProgramCacheKey = () => 'ruin-field-v1';
   material.onBeforeCompile = shader => {
     shader.vertexShader = 'varying vec3 vRuin;\nvarying float vSeed;\nvarying float vWall;\nattribute float aSeed;\nattribute float aWall;\n'
       + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRuin = transformed;\nvSeed = aSeed;\nvWall = aWall;');
@@ -60,6 +62,9 @@ export default function RuinField() {
     // The Physics provider may already have freed its world when the whole Scene unmounts (context loss): nothing is left to remove.
     return () => { try { world.removeRigidBody(body); } catch { /* world already freed */ } };
   }, [world, rapier, field]);
-  useEffect(() => () => { field.geometries.forEach(g => g.dispose()); material.dispose(); }, [field, material]);
+  useEffect(() => {
+    setWaterMapLayer('field', field.solids);
+    return () => { setWaterMapLayer('field', null); field.geometries.forEach(g => g.dispose()); material.dispose(); };
+  }, [field, material]);
   return <>{field.geometries.map((g, i) => <mesh key={i} geometry={g} material={material} receiveShadow castShadow={false} dispose={null} />)}</>;
 }

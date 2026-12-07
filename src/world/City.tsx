@@ -4,10 +4,14 @@ import { FRAME_GROUPS } from '@/game/combat';
 import { makeCity } from './cityData';
 import { useCityMaterials } from './cityMaterials';
 import Reclamation from './Reclamation';
+import { setWaterMapLayer } from './waterMap';
 export default function City() {
   const city = useMemo(makeCity, []);
   const materials = useCityMaterials();
-  useEffect(() => () => { city.geometry.dispose(); materials.forEach(m => m.dispose()); }, [city, materials]);
+  useEffect(() => {
+    setWaterMapLayer('city', city.solids);
+    return () => { setWaterMapLayer('city', null); city.geometry.dispose(); materials.forEach(m => m.dispose()); };
+  }, [city, materials]);
   return <>
     <RigidBody type="fixed" colliders={false}>
       <mesh geometry={city.geometry} material={materials} receiveShadow castShadow dispose={null} />

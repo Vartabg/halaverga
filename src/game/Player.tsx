@@ -188,8 +188,8 @@ export default function Player() {
       const terminal = nearestTerminal(runtime.position);
       const nearTerminal = terminal !== null;
       runtime.location = terminal ? terminal.location : next.y > 50 ? 'Upper skyline' : next.y < 6 ? 'Flooded boulevard' : next.z < 15 ? 'Broken viaduct' : 'Arrival terrace';
-      const nearGround = flying && probeBelow(world, rapier, col, safe, runtime.position, FOOT + LAND_WINDOW) !== null;
-      useGame.setState({ canLand: !!runtime.landTarget, nearTerminal, nearGround, limitCue: runtime.clearance.cue, limitHint: limitHint(flying ? runtime.clearance.cue : '', inputKind(touchMode(), state.trackpadSteering, state.desktopMode)), clearanceActive: runtime.clearance.active });
+      const nearGround = flying && probeBelow(world, rapier, col, safe, runtime.position, FOOT + LAND_WINDOW) !== null, canLand = !!runtime.landTarget, limitCue = runtime.clearance.cue, clearanceActive = runtime.clearance.active, hint = limitHint(flying ? limitCue : '', inputKind(touchMode(), state.trackpadSteering, state.desktopMode));
+      if (canLand !== state.canLand || nearTerminal !== state.nearTerminal || nearGround !== state.nearGround || limitCue !== state.limitCue || hint !== state.limitHint || clearanceActive !== state.clearanceActive) useGame.setState({ canLand, nearTerminal, nearGround, limitCue, limitHint: hint, clearanceActive });
     }
   });
   return <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[spawn.current.x, spawn.current.y, spawn.current.z]}>

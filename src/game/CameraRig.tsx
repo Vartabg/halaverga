@@ -57,9 +57,9 @@ export default function CameraRig() {
       const fresh = !initialized.current || !Number.isFinite(baseFov);
       if (fresh) baseFov = hip === CAM.hipFov ? persp.fov : hip;
       baseFov = baseFovStep(baseFov, fresh ? NaN : lastHip, hip, pose.speed, reduced, elapsed);
-      persp.fov = fovFor(baseFov, blend, reduced, reduced ? 0 : fx.fovShot + fx.fovKill, hip);
+      const nextFov = fovFor(baseFov, blend, reduced, reduced ? 0 : fx.fovShot + fx.fovKill, hip);
       aim.hipFov = hip;
-      persp.updateProjectionMatrix();
+      if (fresh || resized || Math.abs(nextFov - persp.fov) > 1e-4) { persp.fov = nextFov; persp.updateProjectionMatrix(); }
       aim.fov = persp.fov;
     }
     initialized.current = true; epoch.current = runtime.poseEpoch; lastW = w; lastHip = hip;

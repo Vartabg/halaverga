@@ -18,6 +18,8 @@ export function useCityMaterials() {
     const concrete = (calm: boolean) => {
       const material = new MeshStandardMaterial({ vertexColors: true, map: maps[0], normalMap: maps[1],
         roughnessMap: maps[2], roughness: .95, normalScale: new Vector2(calm ? .45 : .7, calm ? .45 : .7) });
+      // Both stone and calm share the same closure source text; distinguish them so Three.js caches two WebGL programs.
+      material.customProgramCacheKey = () => (calm ? 'city-concrete-calm' : 'city-concrete-stone');
       material.onBeforeCompile = shader => {
         shader.vertexShader = 'varying vec3 vWeather;\n' + shader.vertexShader;
         shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
@@ -40,6 +42,7 @@ export function useCityMaterials() {
     const ground = new MeshStandardMaterial({ vertexColors: true, map: maps[3], normalMap: maps[4],
       roughness: 1, normalScale: new Vector2(.8, .8) });
     // The moss photo is green; with no light for eighty years nothing grows, so it is drained to ash and dead soil.
+    ground.customProgramCacheKey = () => 'city-ground-ash';
     ground.onBeforeCompile = shader => {
       shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
         diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.2126, .7152, .0722))), diffuseColor.rgb, .18) * vec3(1.05, 1., .92);`);

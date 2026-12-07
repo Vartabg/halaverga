@@ -1,9 +1,10 @@
 import { useEffect, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { BackSide, DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RGBAFormat, RepeatWrapping, UnsignedByteType, Vector2, Vector3 } from 'three';
+import { BackSide, DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RGBAFormat, RepeatWrapping, UnsignedByteType, Vector3 } from 'three';
 import { useGame } from '@/game/store';
 import { SUN_DIRECTION, driftClouds } from './atmospherePalette';
 import { makeCloudData } from './cloudData';
+import { cloudLink } from './cloudLink';
 import { domeFragment, domeVertex } from './skyShader';
 
 const CLOUD_SIZE = 256;
@@ -18,11 +19,17 @@ export function Sky() {
     texture.colorSpace = NoColorSpace; texture.needsUpdate = true;
     return texture;
   }, []);
-  useEffect(() => () => clouds.dispose(), [clouds]);
-  const uniforms = useMemo(() => ({ uSun: { value: new Vector3(...SUN_DIRECTION) }, uClouds: { value: clouds }, uWind: { value: new Vector2() } }), [clouds]);
+  useEffect(() => {
+    cloudLink.texture = clouds;
+    return () => {
+      if (cloudLink.texture === clouds) cloudLink.texture = null;
+      clouds.dispose();
+    };
+  }, [clouds]);
+  const uniforms = useMemo(() => ({ uSun: { value: new Vector3(...SUN_DIRECTION) }, uClouds: { value: clouds }, uWind: { value: cloudLink.wind } }), [clouds]);
   useFrame((_, dt) => {
     const { paused, reduced } = useGame.getState();
-    driftClouds(uniforms.uWind.value, dt, paused || reduced);
+    driftClouds(cloudLink.wind, dt, paused || reduced);
   });
   return <mesh renderOrder={1} frustumCulled={false}>
     <sphereGeometry args={[700, 32, 16]} />

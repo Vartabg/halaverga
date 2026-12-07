@@ -26,6 +26,7 @@ float hash(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .005
  * every ruin completely by the fog's far end. `transformed` is world space because the mesh sits at the origin. No loops. */
 export function skylineMaterial() {
   const material = new MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: true });
+  material.customProgramCacheKey = () => 'skyline-v1';
   material.onBeforeCompile = shader => {
     shader.vertexShader = 'varying vec3 vSky;\nvarying float vSeed;\nvarying float vWall;\nattribute float aSeed;\nattribute float aWall;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSky = transformed;\nvSeed = aSeed;\nvWall = aWall;');
     shader.fragmentShader = prefix + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
