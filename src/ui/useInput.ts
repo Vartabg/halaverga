@@ -67,7 +67,7 @@ export function useInput() {
     const mouse = (e: MouseEvent) => {
       if (document.pointerLockElement && !useGame.getState().paused) {
         const state = useGame.getState();
-        look(e.movementX, e.movementY, state.desktopMode === 'trackpad' && ['flow', 'simple'].includes(state.trackpadSteering) ? state.lookSensitivity : 1);
+        look(e.movementX, e.movementY, state.desktopMode === 'mouse' || ['flow', 'simple', 'captured'].includes(state.trackpadSteering) ? state.lookSensitivity : 1);
         recordGesture('captured-steer', { deltaX: e.movementX, deltaY: e.movementY });
       }
     };

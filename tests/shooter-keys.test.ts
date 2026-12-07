@@ -72,28 +72,30 @@ describe('keyUp', () => {
   });
 });
 describe('mouseDown and mouseUp', () => {
-  const mouse = { ...base, desktopMode: 'mouse' as const, locked: true }, simple = { ...base, steering: 'simple', locked: true };
-  it('lockedClickFire holds only for locked mouse mode or locked trackpad simple', () => {
-    expect(lockedClickFire(mouse)).toBe(true); expect(lockedClickFire(simple)).toBe(true);
-    for (const steering of ['free', 'captured', 'flow']) expect(lockedClickFire({ ...base, steering, locked: true })).toBe(false);
-    expect(lockedClickFire({ ...mouse, locked: false })).toBe(false); expect(lockedClickFire({ ...simple, locked: false })).toBe(false);
+  const mouse = { ...base, desktopMode: 'mouse' as const, locked: true }, simple = { ...base, steering: 'simple', locked: true }, captured = { ...base, steering: 'captured', locked: true };
+  it('lockedClickFire holds for locked mouse mode, trackpad simple, and trackpad captured', () => {
+    expect(lockedClickFire(mouse)).toBe(true); expect(lockedClickFire(simple)).toBe(true); expect(lockedClickFire(captured)).toBe(true);
+    for (const steering of ['free', 'flow']) expect(lockedClickFire({ ...base, steering, locked: true })).toBe(false);
+    expect(lockedClickFire({ ...mouse, locked: false })).toBe(false); expect(lockedClickFire({ ...simple, locked: false })).toBe(false); expect(lockedClickFire({ ...captured, locked: false })).toBe(false);
     for (const env of [{ enabled: false }, { paused: true }, { started: false }]) expect(lockedClickFire({ ...mouse, ...env })).toBe(false);
   });
-  it('fires on LMB when locked in mouse mode or simple', () => {
-    for (const env of [mouse, simple]) {
+  it('fires on LMB when locked in mouse mode, simple, or captured', () => {
+    for (const env of [mouse, simple, captured]) {
       const st = createShooter();
       expect(mouseDown(0, env, st)).toBe(true);
       expect([st.input.fire, st.input.fireSource, st.input.pressSerial]).toEqual([true, 'click', 1]);
     }
   });
-  it('does not fire for free, captured or flow profiles, or unlocked', () => {
-    for (const steering of ['free', 'captured', 'flow']) expect(mouseDown(0, { ...base, steering, locked: true }, s)).toBe(false);
+  it('does not fire for free or flow profiles, or unlocked, or disabled captured', () => {
+    for (const steering of ['free', 'flow']) expect(mouseDown(0, { ...base, steering, locked: true }, s)).toBe(false);
     expect(mouseDown(0, { ...mouse, locked: false }, s)).toBe(false);
     expect(mouseDown(0, { ...simple, locked: false }, s)).toBe(false);
+    expect(mouseDown(0, { ...captured, locked: false }, s)).toBe(false);
+    expect(mouseDown(0, { ...captured, enabled: false }, s)).toBe(false);
     idle(s);
   });
-  it('RMB aims only in mouse mode', () => {
-    expect(mouseDown(2, simple, s)).toBe(false); idle(s);
+  it('RMB aims only in mouse mode (leaving captured RMB for cruise/hover toggle)', () => {
+    expect(mouseDown(2, simple, s)).toBe(false); expect(mouseDown(2, captured, s)).toBe(false); idle(s);
     expect(mouseDown(2, mouse, s)).toBe(true); expect(s.input.aim).toBe(true);
     mouseUp(2, mouse, s); expect(s.input.aim).toBe(false);
     mouseDown(2, { ...mouse, aimToggle: true }, s); mouseUp(2, { ...mouse, aimToggle: true }, s);

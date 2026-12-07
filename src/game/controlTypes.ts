@@ -32,7 +32,7 @@ export const CONTROL_TYPES: readonly ControlType[] = [
   { id: 'flow', label: 'Flow', families: ['desktop'], settings: { ...std, desktopMode: 'trackpad', trackpadSteering: 'flow' },
     line: 'Slide to look, two-finger scroll to glide, press to brake.', hint: 'Built for a trackpad. First time: a short intro.' },
   { id: 'captured', label: 'Captured', families: ['desktop'], settings: { ...std, desktopMode: 'trackpad', trackpadSteering: 'captured' },
-    line: 'Click to cruise with unlimited turning; the pointer hides.', hint: 'Esc gives the pointer back.' },
+    line: 'Click to lock. Roll to steer, click fires, right-click hovers.', hint: 'Trackball or mouse. Scroll speed, Esc frees.' },
   { id: 'mouse-keys', label: 'Mouse + keys', families: ['desktop'], settings: { ...std, desktopMode: 'mouse' },
     line: 'Click to capture the mouse, W A S D to move, click to fire.', hint: 'Esc gives the mouse back.' },
   { id: 'draw', label: 'Draw', families: both, settings: { controlLab: 'draw' },

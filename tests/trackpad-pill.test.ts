@@ -23,10 +23,12 @@ describe('trackpadPill', () => {
       expect(pill({ shooter: false, flying })).toBe('CLICK TO FLY · DRAG TO LOOK');
     }
   });
-  it('captured steering keeps its own cruise line, blaster on or off', () => {
-    for (const shooter of [true, false]) for (const flying of [true, false]) {
-      expect(pill({ steering: 'captured', shooter, cruising: true, flying })).toBe(`${CRUISE} + RELEASE`);
-      expect(pill({ steering: 'captured', shooter, flying })).toBe('CLICK TO FLY · DRAG TO LOOK');
+  it('captured steering keeps legacy lines with blaster off and shows one-hand trackball lines with blaster on', () => {
+    for (const flying of [true, false]) {
+      expect(pill({ steering: 'captured', shooter: false, cruising: true, flying })).toBe(`${CRUISE} + RELEASE`);
+      expect(pill({ steering: 'captured', shooter: false, flying })).toBe('CLICK TO FLY · DRAG TO LOOK');
+      expect(pill({ steering: 'captured', shooter: true, cruising: true, flying })).toBe('ROLL STEER · CLICK FIRE · RIGHT-CLICK HOVER · SCROLL SPEED · ESC');
+      expect(pill({ steering: 'captured', shooter: true, flying })).toBe('CLICK TO FLY · RIGHT-CLICK CRUISE · CLICK FIRE · ESC FREE');
     }
   });
   it('no pill for one finger + keyboard, Flow or an unknown profile', () => {

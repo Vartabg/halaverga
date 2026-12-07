@@ -17,6 +17,9 @@ export function trackpadPill({ steering, shooter, cruising, flying, canLand = fa
     if (flying && canLand) return 'W TO FLY · SPACE TO LAND · CLICK TO FIRE · DRAG TO LOOK';
     return flying ? 'W OR SPACE TO FLY · CLICK TO FIRE · DRAG TO LOOK' : 'SPACE TO FLY · CLICK TO FIRE · DRAG TO LOOK';
   }
-  if (steering === 'captured') return cruising ? `${CRUISE} + RELEASE` : START;
+  if (steering === 'captured') {
+    if (!shooter) return cruising ? `${CRUISE} + RELEASE` : START;
+    return cruising ? 'ROLL STEER · CLICK FIRE · RIGHT-CLICK HOVER · SCROLL SPEED · ESC' : 'CLICK TO FLY · RIGHT-CLICK CRUISE · CLICK FIRE · ESC FREE';
+  }
   return null;
 }

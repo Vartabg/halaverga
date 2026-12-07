@@ -3,9 +3,9 @@ import { pressAim, pressFire, releaseAim, releaseFire, type LookSource, type Sho
 export type ShooterEnv = { enabled: boolean; started: boolean; paused: boolean; aimToggle: boolean; desktopMode: 'trackpad' | 'mouse'; steering: string; locked: boolean };
 export type ShooterKey = { code: string; repeat: boolean; metaKey: boolean; ctrlKey: boolean; altKey: boolean; targetTag: string };
 const live = (env: ShooterEnv) => env.enabled && env.started && !env.paused;
-/** A locked primary click fires in mouse mode and in the one-finger `simple` trackpad profile (plain string: PR #12 may add it). */
+/** A locked primary click fires in mouse mode, one-finger `simple`, and `captured` (trackball/mouse cruise). */
 export const lockedClickFire = (env: ShooterEnv) => live(env) && env.locked
-  && (env.desktopMode === 'mouse' || (env.desktopMode === 'trackpad' && env.steering === 'simple'));
+  && (env.desktopMode === 'mouse' || (env.desktopMode === 'trackpad' && (env.steering === 'simple' || env.steering === 'captured')));
 /**
  * What a primary press on the scene means in the one-finger `simple` profile. With the blaster on and the pointer locked it
  * fires (useShooterInput presses Fire) and never brakes; otherwise PR #12's rules hold: a locked or pending press brakes and

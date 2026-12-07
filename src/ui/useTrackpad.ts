@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, type PointerEvent, type RefObject } from 'react';
 import { brakeFlow, look, runtime, startTrackpad, stopTrackpad } from '@/game/runtime';
+import { toggleCapturedCruise, wheelThrottle } from '@/game/capturedCruise';
 import { ScrollStroke } from '@/game/trackpadFlight';
 import { useGame } from '@/game/store';
 import { useCruiseCapture } from './useCruiseCapture';
@@ -43,12 +44,18 @@ export function useTrackpad(surface: RefObject<HTMLDivElement | null>) {
       else if (press.current?.fire && !state.shooter) dropPress();
     });
     const wheel = (e: WheelEvent) => {
-      if (useGame.getState().paused || useGame.getState().desktopMode !== 'trackpad') return;
-      if (['flow', 'simple'].includes(useGame.getState().trackpadSteering)) return;
+      const g = useGame.getState();
+      if (g.paused || g.desktopMode !== 'trackpad') return;
+      if (['flow', 'simple'].includes(g.trackpadSteering)) return;
       if (e.ctrlKey || e.metaKey) { recordGesture('zoom'); halt(); return; }
       if (e.cancelable) e.preventDefault();
-      const next = stroke.current.apply(runtime.trackpad.throttle, e, performance.now(), innerHeight, useGame.getState().reverseScroll);
-      if (runtime.trackpad.active) runtime.trackpad.throttle = next;
+      if (g.trackpadSteering === 'captured') {
+        const next = wheelThrottle(runtime.trackpad.throttle, e, innerHeight, g.reverseScroll);
+        if (runtime.trackpad.active || runtime.trackpad.capture === 'engaged') runtime.trackpad.throttle = next;
+      } else {
+        const next = stroke.current.apply(runtime.trackpad.throttle, e, performance.now(), innerHeight, g.reverseScroll);
+        if (runtime.trackpad.active) runtime.trackpad.throttle = next;
+      }
       recordGesture('wheel', e);
     };
     // Desktop only, decided when the event fires: iPhone Safari fires gesturestart for any second finger (two-thumb play).
@@ -66,7 +73,14 @@ export function useTrackpad(surface: RefObject<HTMLDivElement | null>) {
   const start = (e: PointerEvent<HTMLDivElement>) => {
     if (isSimple()) { simple.start(e); return; }
     if (isFlow()) { flow.start(e); return; }
-    if (e.button !== 0 || e.ctrlKey || e.metaKey || useGame.getState().paused) return;
+    const g = useGame.getState();
+    if (e.button === 2 && !e.ctrlKey && !e.metaKey && !g.paused && g.desktopMode === 'trackpad' && g.trackpadSteering === 'captured' && document.pointerLockElement === e.currentTarget) {
+      e.preventDefault();
+      const cruising = toggleCapturedCruise();
+      recordGesture(cruising ? 'press' : 'brake');
+      return;
+    }
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || g.paused) return;
     if (useGame.getState().desktopMode === 'mouse') {
       if (!document.pointerLockElement) {
         const canvas = document.querySelector('canvas');

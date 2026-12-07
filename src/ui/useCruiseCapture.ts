@@ -38,8 +38,10 @@ export function useCruiseCapture(surface: RefObject<HTMLDivElement | null>) {
       else stopTrackpad();
     };
     const unsubscribe = useGame.subscribe((state, previous) => {
+      const stoppedOutsideHover = previous.trackpadFlying && !state.trackpadFlying
+        && !(state.trackpadSteering === 'captured' && runtime.trackpad.capture === 'engaged');
       if (state.paused || state.panel || state.journal || state.inputEpoch !== previous.inputEpoch || state.desktopMode !== 'trackpad' || state.trackpadSteering === 'free' || state.trackpadSteering !== previous.trackpadSteering ||
-        (previous.trackpadFlying && !state.trackpadFlying)) cancel();
+        stoppedOutsideHover) cancel();
     });
     document.addEventListener('pointerlockchange', changed);
     document.addEventListener('pointerlockerror', fail);

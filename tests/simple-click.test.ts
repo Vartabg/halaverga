@@ -47,8 +47,8 @@ describe('simple profile primary press', () => {
     expect(simplePrimaryPress(click(), { ...on, locked: true, paused: true }, false)).toBe('ignore');
     expect(simplePrimaryPress(click(), { ...off, locked: true, paused: true }, false)).toBe('ignore');
   });
-  it('free, captured and Flow keep C: a locked click there is never a shot', () => {
-    for (const steering of ['free', 'captured', 'flow']) expect(mouseDown(0, { ...on, steering, locked: true }, s)).toBe(false);
+  it('free and Flow keep C: a locked click there is never a shot', () => {
+    for (const steering of ['free', 'flow']) expect(mouseDown(0, { ...on, steering, locked: true }, s)).toBe(false);
     expect(s.input.pressSerial).toBe(0);
   });
   it('Q aims (hold or toggle), right-click never aims, and the trackpad look source drives assist', () => {
@@ -99,9 +99,10 @@ describe('one gate decides a firing press', () => {
     });
     expect(fired).toBe(2);
   });
-  it('mouse mode and the other trackpad profiles keep the base locked-click gate', () => {
+  it('mouse mode, captured, and the other trackpad profiles keep the base locked-click gate', () => {
     grid('free', 'mouse', (e, env) => expect(swallowsPress(e, env, false)).toBe(e.button === 0 && lockedClickFire(env)));
-    for (const steering of ['free', 'captured', 'flow']) grid(steering, 'trackpad', (e, env, requesting) => expect(swallowsPress(e, env, requesting)).toBe(false));
+    grid('captured', 'trackpad', (e, env) => expect(swallowsPress(e, env, false)).toBe(e.button === 0 && lockedClickFire(env)));
+    for (const steering of ['free', 'flow']) grid(steering, 'trackpad', (e, env, requesting) => expect(swallowsPress(e, env, requesting)).toBe(false));
   });
 });
 
