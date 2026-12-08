@@ -56,13 +56,17 @@ export default function CameraRig() {
     aim.valid = true;
     // Kill shake: rotation only (no roll, no translation), after the ray and cameraDistance are published.
     if (fx.trauma > 0 && !reduced) { shakeEuler.set(fx.shakeP, fx.shakeY, 0); camera.quaternion.multiply(shake.setFromEuler(shakeEuler)); }
-    // Live title-screen establishing angle (hero framed on the right third on desktop), smoothly gliding into chase on Begin.
+    // Live title-screen establishing angle (hero framed on the right third on desktop), smoothly gliding into chase on Begin and back on Quit.
     if (!state.started) {
-      titleBlend.current = 1;
+      if (!initialized.current || reduced) titleBlend.current = 1;
+      else if (titleBlend.current < 1) {
+        titleBlend.current += (1 - titleBlend.current) * (1 - Math.exp(-5.0 * elapsed));
+        if (1 - titleBlend.current < 1e-3) titleBlend.current = 1;
+      }
       if (liveTitle) titleT.current += elapsed;
     } else if (titleBlend.current > 0) {
       if (reduced || shooter.input.fire || state.camera !== 'third' || state.paused) titleBlend.current = 0;
-      else { titleBlend.current *= Math.exp(-10 * elapsed); if (titleBlend.current < 1e-3) titleBlend.current = 0; }
+      else { titleBlend.current *= Math.exp(-5.0 * elapsed); if (titleBlend.current < 1e-3) titleBlend.current = 0; }
     }
     if (titleBlend.current > 0 && state.camera === 'third') {
       const wide = Math.max(0, Math.min(1, (aspect - .75) / .85)), t = titleT.current;

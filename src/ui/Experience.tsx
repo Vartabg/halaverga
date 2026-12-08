@@ -120,17 +120,24 @@ export default function Experience() {
     if (!state.message) return;
     const id = setTimeout(() => useGame.setState({ message: '' }), 4000); return () => clearTimeout(id);
   }, [state.message]);
+  useEffect(() => {
+    if (state.started || !ready || failed || state.journal || state.panel) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || (e.target as Element | null)?.closest?.('button,a,input,select,textarea,dialog')) return;
+      e.preventDefault(); enter();
+    };
+    window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
+  }, [state.started, ready, failed, state.journal, state.panel]);
   return <>
     <a className="skip" href="#field-guide" onClick={() => { pause(); state.set({ journal: true }); }}>Skip to text field guide</a>
     <main id="expedition" ref={main} className={styles.experience} tabIndex={-1} aria-label="Halaverga expedition"
-      onKeyDown={e => { if (!state.started && ready && !failed && !state.journal && !state.panel && e.key === 'Enter' && e.target === main.current) { e.preventDefault(); enter(); } }}
       onContextMenu={e => { if (!(e.target as Element).closest('dialog')) e.preventDefault(); }}>
-      <div className={styles.world}>
+      <div className={styles.world} data-ready={ready && !failed ? '' : undefined}>
         {hydrated && !failed && <Boundary key={sceneKey} fallback={null} onError={failure}><Scene onLoss={failure} /></Boundary>}
       </div>
-      <div className={`${styles.vignette} ${!state.started ? styles.introVignette : ''}`} data-paused={state.started && state.paused && !state.panel && !state.journal && !failed ? '' : undefined} aria-hidden="true" />
+      <div className={styles.vignette} data-intro={!state.started && !failed ? '' : undefined} data-paused={state.started && state.paused && !state.panel && !state.journal && !failed ? '' : undefined} aria-hidden="true" />
       <header className={styles.header} data-bar={bar ? '' : undefined}>
-        <div className={styles.brand}><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 26V6h5v8h12V6h5v20h-5v-8H10v8Z" fill="currentColor" /></svg><span>{state.started ? <>HALAVERGA<small>RETURN TO EARTH</small></> : <>SECTOR 04<small>MERIDIAN · 2113</small></>}</span></div>
+        {state.started && <div className={styles.brand}><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 26V6h5v8h12V6h5v20h-5v-8H10v8Z" fill="currentColor" /></svg><span>HALAVERGA<small>RETURN TO EARTH</small></span></div>}
         {bar && <div className={styles.barSlot}><Optional><ControlsEntry part="trigger" /></Optional></div>}
         <div className={styles.headerActions}>
           <button id="field-guide" onClick={() => { pause(); state.set({ journal: true }); }}>Field guide</button>
@@ -140,16 +147,16 @@ export default function Experience() {
       </header>
       {(state.started || failed) && <h1 className="sr-only">Halaverga — Return to Earth</h1>}
       {failed && fallback}
-      {!state.started && !failed && <section className={styles.intro} aria-label="Begin expedition">
+      {!failed && <section className={styles.intro} data-out={state.started ? '' : undefined} aria-hidden={state.started || undefined} inert={state.started || undefined} aria-label="Begin expedition">
         <p className={styles.eyebrow}>MERIDIAN · 2113 <span>//</span> DRONE GRID ACTIVE</p>
         <h1 className={styles.heroTitle}>HALAVERGA</h1>
         <p className={styles.subtitle}><i aria-hidden="true" />RETURN TO EARTH</p>
         <p className={styles.introCopy}>Drop into the ash. Clear the rogue patrol over the flooded canal.</p>
         <button className={styles.primary} disabled={!ready} onClick={enter}><span aria-hidden="true">▸</span><b>{ready ? 'Begin expedition' : 'Loading suit…'}</b>{ready && <kbd aria-hidden="true">ENTER</kbd>}</button>
-        {(state.zoomNote || !ready) && <p className={styles.introHint} role="status">{state.zoomNote ? 'Pinch out to normal size, then tap Begin.' : 'Building district and collision grid…'}</p>}
+        {(state.zoomNote || !ready) && <p className={styles.introHint} role="status">{state.zoomNote ? 'Pinch out to normal size, then tap Begin.' : 'Syncing suit · Sector 04…'}</p>}
         <Optional><ControlsEntry part="note" /></Optional>
       </section>}
-      {!state.started && <footer className={styles.introFooter}>
+      {!failed && <footer className={styles.introFooter} data-out={state.started ? '' : undefined} aria-hidden={state.started || undefined}>
         <span><b>AIM</b> POINTER <i>·</i> <b>FIRE</b> LMB / C <i>·</i> <b>CRUISE</b> RMB <i>·</i> <b>SPEED</b> SCROLL <i>·</i> <b>KEYS</b> WASD + ARROWS</span>
         <span>PLAYTEST <b>2113</b></span>
       </footer>}
