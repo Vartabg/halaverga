@@ -125,3 +125,26 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 325, height: 928 
     expect(errors).toEqual([]);
   });
 });
+
+test('right-click lifts clear of the arrival terrace without pitching the view up', async ({ page }) => {
+  await begin(page);
+  const surface = scene(page), flight = telemetry(page);
+  const position = async (): Promise<number[]> => JSON.parse((await flight.getAttribute('data-position'))!);
+  const viewport = page.viewportSize()!;
+  const center = { x: viewport.width / 2, y: viewport.height / 2 };
+  await page.mouse.move(center.x, center.y);
+  const [, startY, startZ] = await position();
+  const startPitch = Number(await flight.getAttribute('data-pitch'));
+
+  await page.mouse.click(center.x, center.y, { button: 'right' });
+  await expect(flight).toHaveAttribute('data-flying', 'true');
+  await expect.poll(async () => startZ - (await position())[2]).toBeGreaterThan(6);
+  expect((await position())[1]).toBeGreaterThan(startY + 1);
+  expect(Number(await flight.getAttribute('data-pitch'))).toBeCloseTo(startPitch, 1);
+
+  await page.mouse.click(center.x, center.y, { button: 'right' });
+  await expect(surface).toHaveAttribute('data-trackpad-active', 'false');
+  await expect.poll(() => speed(page)).toBeLessThan(.3);
+  await expect(flight).toHaveAttribute('data-flying', 'true');
+  expect(await shots(page)).toBe(0);
+});

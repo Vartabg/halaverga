@@ -7,7 +7,8 @@ test('WebKit (not iPhone validation): gesturestart during touch play is prevente
   test.skip(!cached, 'Playwright WebKit is not cached on this machine (never installed by this suite)');
   test.info().annotations.push({ type: 'validation', description: 'desktop WebKit emulation, not iPhone validation' });
   const baseURL = test.info().project.use.baseURL ?? 'http://127.0.0.1:3366';
-  const browser = await webkit.launch();
+  // The desktop test config supplies Chrome's executable and flags on macOS.
+  const browser = await webkit.launch({ executablePath: webkit.executablePath(), args: [] });
   try {
     const context = await browser.newContext({ baseURL, viewport: { width: 852, height: 393 }, hasTouch: true });
     const page = await context.newPage();

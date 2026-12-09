@@ -160,7 +160,7 @@ export function useTrackpad(surface: RefObject<HTMLDivElement | null>) {
     else if (p.kind === 'rmb') {
       if (!p.dragged && !useGame.getState().paused) {
         if (runtime.trackpad.active) { stopTrackpad(); recordGesture('brake'); }
-        else { if (!useGame.getState().flying) useGame.setState({ flying: true }); startTrackpad(); recordGesture('press'); }
+        else { startTrackpad(); recordGesture('press'); }
       }
     } else if (p.fire) { if (!useGame.getState().paused && useGame.getState().shooter) tapShot(runtime.shooter); }
     else if (!p.dragged && !p.stoppedFlight && !useGame.getState().paused && useGame.getState().desktopMode === 'trackpad') {
