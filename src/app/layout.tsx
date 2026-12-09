@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 const TITLE = 'Halaverga — Return to Earth';
-const DESCRIPTION = 'Drop into the ash. Clear the rogue patrol over the flooded canal. A playable browser 3D flight experience.';
+const DESCRIPTION = 'Drop into the ash. Take down a rogue drone over the canal. A playable browser 3D flight experience.';
 const OG_IMAGE = 'https://halaverga.com/og-image.png';
 
 export const metadata: Metadata = {

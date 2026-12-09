@@ -148,10 +148,10 @@ export default function Experience() {
       {(state.started || failed) && <h1 className="sr-only">Halaverga — Return to Earth</h1>}
       {failed && fallback}
       {!failed && <section className={styles.intro} data-out={state.started ? '' : undefined} aria-hidden={state.started || undefined} inert={state.started || undefined} aria-label="Begin expedition">
-        <p className={styles.eyebrow}>MERIDIAN · 2113 <span>//</span> DRONE GRID ACTIVE</p>
+        <p className={styles.eyebrow}>MERIDIAN · 2113 <span>//</span> {state.shooter ? 'DRONE GRID ACTIVE' : 'SECTOR 04'}</p>
         <h1 className={styles.heroTitle}>HALAVERGA</h1>
         <p className={styles.subtitle}><i aria-hidden="true" />RETURN TO EARTH</p>
-        <p className={styles.introCopy}>Drop into the ash. Clear the rogue patrol over the flooded canal.</p>
+        <p className={styles.introCopy}>Drop into the ash. {state.shooter ? 'Take down a rogue drone over the canal.' : 'Skim the flooded boulevard.'}</p>
         <button className={styles.primary} disabled={!ready} onClick={enter}><span aria-hidden="true">▸</span><b>{ready ? 'Begin expedition' : 'Loading suit…'}</b>{ready && <kbd aria-hidden="true">ENTER</kbd>}</button>
         {(state.zoomNote || !ready) && <p className={styles.introHint} role="status">{state.zoomNote ? 'Pinch out to normal size, then tap Begin.' : 'Syncing suit · Sector 04…'}</p>}
         <Optional><ControlsEntry part="note" /></Optional>

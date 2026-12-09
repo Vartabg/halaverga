@@ -32,7 +32,8 @@ test('fresh page: free is saved as v6, clicks fire on ground and hover, holding 
   await page.mouse.click(720, 500); await settle(page);
   expect(await shots(page)).toBe(1); expect(await active(page)).toBe('false');
   expect(await cursor(page)).toBe('none');
-  await expect(telemetry(page)).toHaveAttribute('data-flying', 'false'); expect(await speed(page)).toBeLessThan(.3);
+  await expect(telemetry(page)).toHaveAttribute('data-flying', 'false');
+  await expect.poll(() => speed(page)).toBeLessThan(.3);
   // Hovering UI button restores OS cursor cleanly.
   await page.getByRole('button', { name: 'Lift', exact: true }).hover();
   expect(await cursor(page)).not.toBe('none');

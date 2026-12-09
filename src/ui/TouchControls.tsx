@@ -41,7 +41,7 @@ export default function TouchControls() {
   };
   const cancel = (e: PointerEvent<HTMLDivElement>) => {
     if (!isDesktop(e)) { scheme.cancel(e); return; }
-    if (e.type === 'lostpointercapture') desktop.lostCapture(); else desktop.cancel();
+    if (e.type === 'lostpointercapture') desktop.lostCapture(e); else desktop.cancel();
   };
   const o = twin.overlay;
   return <>

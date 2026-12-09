@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, type PointerEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { brakeFlow, look, runtime, startTrackpad, stopTrackpad } from '@/game/runtime';
 import { toggleCapturedCruise, wheelThrottle } from '@/game/capturedCruise';
-import { cancelCursorFire, endCursorFire, isCursorAimEnv, moveCursorPointer, startCursorFire } from '@/game/cursorAim';
+import { cancelCursorFire, isCursorAimEnv } from '@/game/cursorAim';
 import { ScrollStroke } from '@/game/trackpadFlight';
 import { useGame } from '@/game/store';
 import { useCruiseCapture } from './useCruiseCapture';
@@ -13,15 +13,17 @@ import { tapShot } from '@/game/combat';
 import { unlockBlasterAudio } from './audioUnlock';
 import { HOVER, hoverFires } from './hoverPress';
 import { useTrackpadWindow } from './trackpadWindow';
-const clamp = (v: number, hi: number) => Math.max(0, Math.min(hi, v));
-/** kind: 'fire' (cursor-aim LMB hold), 'rmb' (cursor-aim RMB toggle/drag-look), or 'legacy' (blaster-off / captured). */
-type Press = { id: number; x: number; y: number; dragged: boolean; stoppedFlight: boolean; fire: boolean; kind: 'legacy' | 'fire' | 'rmb' };
+import { updateCursorButtons, type CursorPress } from './cursorButtons';
+type Press = { id: number; x: number; y: number; dragged: boolean; stoppedFlight: boolean; fire: boolean };
 type Live = ReturnType<typeof useGame.getState>;
 const hoverEnv = (g: Live) => ({ shooter: g.shooter, started: g.started, paused: g.paused, desktopMode: g.desktopMode, steering: g.trackpadSteering, touch: touchMode() });
 const captureError = () => useGame.setState({ message: 'Mouse capture is unavailable. Choose Trackpad in Flight settings to continue.' });
+const cursorStillLive = (held: CursorPress) => held.epoch === runtime.touchEpoch
+  && !document.pointerLockElement && isCursorAimEnv(useGame.getState(), touchMode());
 export function useTrackpad(surface: RefObject<HTMLDivElement | null>) {
   // seen: last holds the real cursor position (false after the pointer leaves or play resumes, so the first move only seeds it).
   const press = useRef<Press | null>(null), last = useRef({ x: 0, y: 0 }), seen = useRef(false);
+  const cursor = useRef<CursorPress | null>(null);
   const stroke = useRef(new ScrollStroke()), capture = useCruiseCapture(surface);
   // While cruising the window listeners own the cursor (steering, edges, exits); the surface handlers below handle press/fire/RMB.
   useTrackpadWindow(last, seen);
@@ -32,7 +34,13 @@ export function useTrackpad(surface: RefObject<HTMLDivElement | null>) {
   const cancelCapture = capture.cancel;
   const paused = useGame(s => s.paused);
   const dropPress = useCallback(() => { press.current = null; }, []);
-  const halt = useCallback(() => { cancelCursorFire(runtime.shooter); dropPress(); stroke.current.stop(performance.now()); cancelCapture(); stopTrackpad(); }, [cancelCapture, dropPress]);
+  const dropCursor = useCallback(() => {
+    const held = cursor.current;
+    cursor.current = null;
+    cancelCursorFire(runtime.shooter);
+    if (held && surface.current?.hasPointerCapture(held.id)) surface.current.releasePointerCapture(held.id);
+  }, [surface]);
+  const halt = useCallback(() => { dropCursor(); dropPress(); stroke.current.stop(performance.now()); cancelCapture(); stopTrackpad(); }, [cancelCapture, dropCursor, dropPress]);
   useEffect(() => {
     const element = surface.current; if (!element) return;
     // A state marker for tests and debugging: true while a click on the scene fires. The cursor stays visible (as at 7945430).
@@ -42,10 +50,29 @@ export function useTrackpad(surface: RefObject<HTMLDivElement | null>) {
     stroke.current.stop(performance.now()); seen.current = false;
     const unsubscribe = useGame.subscribe((state, previous) => {
       mark(state);
-      if (state.paused) { cancelCursorFire(runtime.shooter); dropPress(); stroke.current.stop(performance.now()); }
-      else if (previous.trackpadFlying && !state.trackpadFlying) { if (press.current?.kind !== 'fire') dropPress(); stroke.current.stop(performance.now()); }
-      else if (!state.shooter) { cancelCursorFire(runtime.shooter); if (press.current?.fire || press.current?.kind === 'fire') dropPress(); }
+      if (cursor.current && (!isCursorAimEnv(state, touchMode()) || cursor.current.epoch !== runtime.touchEpoch)) dropCursor();
+      if (state.paused || (previous.trackpadFlying && !state.trackpadFlying)) {
+        // A keyboard brake cancels a pending right-click toggle. A held left button keeps firing.
+        if (cursor.current) cursor.current.right = null;
+        dropPress(); stroke.current.stop(performance.now());
+      } else if (!state.shooter && press.current?.fire) dropPress();
     });
+    // Finish a scene-owned gesture even when the browser releases capture between buttons.
+    const followCursor = (e: PointerEvent) => {
+      const held = cursor.current;
+      if (!held || held.id !== e.pointerId) return;
+      if (!cursorStillLive(held) || e.type === 'pointercancel' || (e.type === 'pointermove' && !e.buttons)) {
+        dropCursor(); return;
+      }
+      updateCursorButtons(held, e);
+      if (!e.buttons) dropCursor();
+      else if (!element.hasPointerCapture(held.id)) element.setPointerCapture(held.id);
+    };
+    const leaveWindow = (e: PointerEvent) => { if (!e.relatedTarget && cursor.current?.id === e.pointerId) dropCursor(); };
+    window.addEventListener('pointermove', followCursor, true);
+    window.addEventListener('pointerup', followCursor, true);
+    window.addEventListener('pointercancel', followCursor, true);
+    window.addEventListener('pointerout', leaveWindow, true);
     const wheel = (e: WheelEvent) => {
       const g = useGame.getState();
       if (g.paused || g.desktopMode !== 'trackpad') return;
@@ -71,13 +98,17 @@ export function useTrackpad(surface: RefObject<HTMLDivElement | null>) {
     document.addEventListener('pointerlockerror', error);
     return () => {
       unsubscribe();
+      window.removeEventListener('pointermove', followCursor, true);
+      window.removeEventListener('pointerup', followCursor, true);
+      window.removeEventListener('pointercancel', followCursor, true);
+      window.removeEventListener('pointerout', leaveWindow, true);
       element.removeEventListener('wheel', wheel); element.removeEventListener('gesturestart', zoom);
       element.removeEventListener('contextmenu', contextmenu);
       document.removeEventListener('pointerlockerror', error);
-      cancelCursorFire(runtime.shooter); stopTrackpad(); dropPress();
+      dropCursor(); stopTrackpad(); dropPress();
     };
-  }, [surface, paused, halt, dropPress]);
-  const start = (e: PointerEvent<HTMLDivElement>) => {
+  }, [surface, paused, halt, dropCursor, dropPress]);
+  const start = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (isSimple()) { simple.start(e); return; }
     if (isFlow()) { flow.start(e); return; }
     const g = useGame.getState();
@@ -87,22 +118,12 @@ export function useTrackpad(surface: RefObject<HTMLDivElement | null>) {
       recordGesture(cruising ? 'press' : 'brake');
       return;
     }
-    if (isCursorAimEnv(g, touchMode()) && !document.pointerLockElement && !e.ctrlKey && !e.metaKey) {
-      if (e.button === 0) {
-        const x = clamp(e.clientX, innerWidth), y = clamp(e.clientY, innerHeight);
-        unlockBlasterAudio(); startCursorFire(x, y, runtime.shooter);
-        press.current = { id: e.pointerId, x, y, dragged: false, stoppedFlight: false, fire: true, kind: 'fire' };
-        last.current = { x, y }; seen.current = true;
-        e.currentTarget.setPointerCapture(e.pointerId); recordGesture('press');
-        return;
-      }
-      if (e.button === 2) {
-        e.preventDefault();
-        press.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dragged: false, stoppedFlight: false, fire: false, kind: 'rmb' };
-        last.current = { x: e.clientX, y: e.clientY }; seen.current = true;
-        e.currentTarget.setPointerCapture(e.pointerId);
-        return;
-      }
+    if (isCursorAimEnv(g, touchMode()) && !document.pointerLockElement) {
+      if (cursor.current || e.ctrlKey || e.metaKey || (e.button !== 0 && e.button !== 2)) return;
+      cursor.current = { id: e.pointerId, buttons: 0, epoch: runtime.touchEpoch, partialRelease: false, right: null };
+      e.currentTarget.setPointerCapture(e.pointerId);
+      updateCursorButtons(cursor.current, e.nativeEvent);
+      return;
     }
     if (e.button !== 0 || e.ctrlKey || e.metaKey || g.paused) return;
     if (useGame.getState().desktopMode === 'mouse') {
@@ -119,29 +140,18 @@ export function useTrackpad(surface: RefObject<HTMLDivElement | null>) {
     stroke.current.stop(performance.now());
     stopTrackpad(); dropPress();
     const fire = !stoppedFlight && hoverFires(hoverEnv(useGame.getState()), false);
-    press.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dragged: false, stoppedFlight, fire, kind: 'legacy' };
+    press.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dragged: false, stoppedFlight, fire };
     if (fire) unlockBlasterAudio();
     last.current = { x: e.clientX, y: e.clientY }; seen.current = true;
     e.currentTarget.setPointerCapture(e.pointerId);
   };
-  const move = (e: PointerEvent<HTMLDivElement>) => {
+  const move = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (cursor.current?.id === e.pointerId) return;
     if (isSimple()) { simple.move(e); return; }
     if (isFlow()) { flow.move(e); return; }
     if (useGame.getState().desktopMode !== 'trackpad' || useGame.getState().paused) return;
     if (document.pointerLockElement === e.currentTarget) return;
     const p = press.current;
-    if (p?.kind === 'fire') {
-      const x = clamp(e.clientX, innerWidth), y = clamp(e.clientY, innerHeight);
-      moveCursorPointer(x, y, runtime.shooter, false);
-      last.current = { x, y }; seen.current = true; return;
-    }
-    if (p?.kind === 'rmb') {
-      if (!p.dragged && Math.hypot(e.clientX - p.x, e.clientY - p.y) >= HOVER.dragPx) p.dragged = true;
-      if (p.dragged) look(e.clientX - last.current.x, e.clientY - last.current.y, useGame.getState().lookSensitivity);
-      moveCursorPointer(clamp(e.clientX, innerWidth), clamp(e.clientY, innerHeight), runtime.shooter, false);
-      recordGesture('steer', { deltaX: e.clientX - last.current.x, deltaY: e.clientY - last.current.y });
-      last.current = { x: e.clientX, y: e.clientY }; seen.current = true; return;
-    }
     if (runtime.trackpad.active) return; // the window listener steers the cruise (trackpadWindow.ts)
     if (!seen.current) { seen.current = true; last.current = { x: e.clientX, y: e.clientY }; }
     if (!p) { last.current = { x: e.clientX, y: e.clientY }; return; }
@@ -151,35 +161,33 @@ export function useTrackpad(surface: RefObject<HTMLDivElement | null>) {
     recordGesture('steer', { deltaX: e.clientX - last.current.x, deltaY: e.clientY - last.current.y });
     last.current = { x: e.clientX, y: e.clientY };
   };
-  const end = (e: PointerEvent<HTMLDivElement>) => {
+  const end = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (isSimple()) { simple.end(e); return; }
     if (isFlow()) { flow.end(e); return; }
     const p = press.current; if (!p || p.id !== e.pointerId) return;
     press.current = null;
-    if (p.kind === 'fire') { endCursorFire(runtime.shooter); }
-    else if (p.kind === 'rmb') {
-      if (!p.dragged && !useGame.getState().paused) {
-        if (runtime.trackpad.active) { stopTrackpad(); recordGesture('brake'); }
-        else { startTrackpad(); recordGesture('press'); }
-      }
-    } else if (p.fire) { if (!useGame.getState().paused && useGame.getState().shooter) tapShot(runtime.shooter); }
+    if (p.fire) { if (!useGame.getState().paused && useGame.getState().shooter) tapShot(runtime.shooter); }
     else if (!p.dragged && !p.stoppedFlight && !useGame.getState().paused && useGame.getState().desktopMode === 'trackpad') {
       if (useGame.getState().trackpadSteering === 'captured') capture.request(); else startTrackpad();
     }
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
   const leave = () => {
-    if (isCursorAimEnv(useGame.getState(), touchMode())) { if (!press.current) seen.current = false; return; }
+    if (isCursorAimEnv(useGame.getState(), touchMode())) { if (!cursor.current) seen.current = false; return; }
     if (runtime.trackpad.active && !press.current) return;
     seen.current = false; if (!document.pointerLockElement && !isFlow() && !isSimple()) halt();
   };
   return { start, move, end, leave,
     cancel: () => { if (isSimple()) simple.cancel(); else if (isFlow()) flow.cancel(); else halt(); },
-    lostCapture: () => {
+    lostCapture: (e: ReactPointerEvent<HTMLDivElement>) => {
       if (isSimple()) simple.lostCapture();
       else if (isFlow()) flow.lostCapture();
-      else if (press.current?.kind === 'fire') { cancelCursorFire(runtime.shooter); dropPress(); }
-      else if (press.current?.kind === 'rmb') dropPress();
-      else if (press.current) halt();
+      else if (cursor.current?.id === e.pointerId) {
+        const held = cursor.current;
+        // Chromium can release capture after the first button of a chord comes up.
+        if (held.partialRelease && e.buttons === held.buttons && cursorStillLive(held)) {
+          held.partialRelease = false;
+        } else dropCursor();
+      } else if (press.current?.id === e.pointerId) halt();
     } };
 }
