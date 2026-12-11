@@ -4,8 +4,9 @@ import { PHASE, createShooter, mulberry32, type Vec3 } from '../src/game/combat'
 import { advanceDrones, createDroneContext, createDroneSim, damageDrone } from '../src/game/drones';
 import { DRONE } from '../src/game/droneDodge';
 import { avoid, reconcileDodger, separate, syncAlerts } from '../src/game/droneSteer';
-import { ROTOR_OFFSETS, buildDroneGeometry, createDroneMaterials } from '../src/world/droneMesh';
+import { ROTOR_OFFSETS, extractDroneParts } from '../src/world/droneMesh';
 import { VOICES, live } from '../src/ui/blasterVoices';
+import { loadDrone } from './load-drone';
 
 const clear = () => true;
 const set = (o: Vec3, x: number, y: number, z: number) => { o.x = x; o.y = y; o.z = z; };
@@ -17,21 +18,24 @@ const rig = () => {
 };
 
 describe('drone rotor geometry, materials, and exposed-core shader', () => {
-  it('provides quad rotor geometry/offsets inside each shroud, disposes rotor resources, and injects aDamage', () => {
-    const g = buildDroneGeometry(), m = createDroneMaterials();
+  it('provides quad rotor geometry/offsets inside each shroud, disposes rotor resources, and injects aDamage', async () => {
+    const gltf = await loadDrone(), { geo: g, mat: m } = extractDroneParts(gltf.scene);
     expect(ROTOR_OFFSETS).toHaveLength(4);
-    for (const [x, , z] of ROTOR_OFFSETS) expect(Math.hypot(x, z)).toBeCloseTo(.62, 5);
+    for (const [x, , z] of ROTOR_OFFSETS) {
+      expect(Math.abs(x)).toBeGreaterThanOrEqual(.6);
+      expect(Math.abs(z)).toBeGreaterThanOrEqual(.35);
+    }
     const box = new Box3().setFromBufferAttribute(g.rotor.attributes.position as never);
-    expect(box.max.x).toBeLessThanOrEqual(.25 + 1e-6); expect(box.max.z).toBeLessThanOrEqual(.25 + 1e-6);
+    expect(box.max.x).toBeLessThanOrEqual(.22 + 1e-6); expect(box.max.z).toBeLessThanOrEqual(.22 + 1e-6);
     const shader = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader,
       fragmentShader: ShaderLib.standard.fragmentShader } as unknown as WebGLProgramParametersWithUniforms;
     m.body.onBeforeCompile(shader, null as unknown as WebGLRenderer);
     expect(shader.vertexShader).toContain('attribute float aDamage;');
     expect(shader.fragmentShader).toContain('vDamage');
     const seen = new Set<unknown>();
-    [m.rotor, m.rotorTexture].forEach(o => o.addEventListener('dispose', () => seen.add(o)));
+    [m.blade, m.rotor, m.rotorTexture].forEach(o => o.addEventListener('dispose', () => seen.add(o)));
     m.dispose();
-    expect(seen.size).toBe(2);
+    expect(seen.size).toBe(3);
     Object.values(g).forEach(geo => geo.dispose());
   });
 });

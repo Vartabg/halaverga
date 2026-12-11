@@ -48,8 +48,8 @@ function GraphicsRecovery({ onLoss }: { onLoss: () => void }) {
  * then). A render or load error turns the blaster off; flight continues. */
 function ShooterLayer() {
   const shooter = useGame(s => s.shooter);
-  return shooter ? <Boundary fallback={null} onError={() => shooterFault('render', null)}><Shooter /><Drones /><ShotFx /><ImpactFx />
-    <Suspense fallback={null}><ArmCannon /></Suspense></Boundary> : null;
+  return shooter ? <Boundary fallback={null} onError={() => shooterFault('render', null)}><Shooter /><ShotFx /><ImpactFx />
+    <Suspense fallback={null}><Drones /></Suspense><Suspense fallback={null}><ArmCannon /></Suspense></Boundary> : null;
 }
 /** Standard on the classic one thumb, blaster on, touch-capable device: the drone screen history alone (the tap pick reads it).
  *  A desktop that has never shown touch mounts nothing here, so its Standard stays as it was. A failure only leaves it out. */
