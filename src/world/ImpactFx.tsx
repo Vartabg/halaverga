@@ -10,7 +10,7 @@ import { CURVE_FLAT, CURVE_HOLD, PLUME, burstGain, claim, debrisAt, drawSparks, 
   puffFrame, puffU, shardGain, shardK, shardScale, shardTint, sparkParams, spawnPuff, spawnSpark, waterContactTime, type Ring } from './fxPools';
 import { FX, commit, debrisPool, disposePool, drawPuffs, fxKit, place, retainFx, ringPool, sparkMinPx, sparkPool, spritePool, tint } from './fxMaterials';
 // ALPHA holds the kill plume (6 x 1.8 s) beside up to 8 broken-drone smoke trails (about 6 live puffs each) without evicting them.
-const SPARKS = 200, ADD = 32, ALPHA = 64, RINGS = 8, DEBRIS = 32, DB = 17, PD = 10, UP = { x: 0, y: 1, z: 0 }, HEAT_T = .6, EMBER_T = .55;
+const SPARKS = 200, ADD = 32, ALPHA = 64, RINGS = 10, DEBRIS = 32, DB = 17, PD = 10, UP = { x: 0, y: 1, z: 0 }, HEAT_T = .6, EMBER_T = .55;
 const TINTS = [FX.metal, FX.panel, FX.rust], m4 = new Matrix4(), q = new Quaternion(), eu = new Euler(), vp = new Vector3(), vs = new Vector3();
 
 function createImpactFx() {
@@ -28,7 +28,7 @@ function createImpactFx() {
   const v = { x: 0, y: 0, z: 0 }, at = { x: 0, y: 0, z: 0 }, pos = { x: 0, y: 0, z: 0 }, col = { r: 0, g: 0, b: 0 }, size = { x: 0, y: 0 };
   const spark = { speed: 0, life: 0 }, sh = { x: 1, y: 1, z: 1 };
   const cam = { x: 0, y: 0, z: 0, fov: 65, h: 800 };
-  let reduced = false, t = 0, emberGain = 1, emberUntil = 0;
+  let reduced = false, t = 0, emberGain = 1, emberUntil = 0, popAllowed = false, popPending = false;
   /** Burst size gain at a world point: the fireball keeps a readable on-screen size at range (see burstGain). */
   const gainAt = (c: Vec3) => burstGain(Math.hypot(c.x - cam.x, c.y - cam.y, c.z - cam.z), cam.fov, cam.h);
   /** Non-kill sparks reach at most 1.35 m, so they stay tight around the impact (the aim zone); the kill burst keeps its spray. */
@@ -54,21 +54,30 @@ function createImpactFx() {
       spawnPuff(addP, t, at, 0, .3, .2, .26, 2.4, FX.water, FX.water, .9); ring(c.x, c.z, t);
       return;
     }
-    burstSparks(c, nrm, reduced ? 4 : 6 + Math.floor(rng() * 5), kind === 'kill');
+    burstSparks(c, nrm, reduced ? 4 : kind === 'weak' ? 10 : 6 + Math.floor(rng() * 5), kind === 'kill');
     if (kind === 'hit' || kind === 'weak' || kind === 'kill') {
-      const g = kind === 'kill' ? gainAt(c) : 1;
-      spawnPuff(addP, t, c, 0, .12, .35 * g, .6 * g, 1, kind === 'weak' ? FX.amber : FX.core, FX.spark, .8);
+      const eye = kind === 'weak', g = kind === 'kill' || eye ? gainAt(c) : 1;
+      spawnPuff(addP, t, c, 0, .12, (eye ? .45 : .35) * g, (eye ? .82 : .6) * g, 1, eye ? FX.amber : FX.core, FX.spark, .85);
     }
   };
   const onEvent = (e: ShotEvent) => {
-    if (e.kind === 'break') { addDebris(e.point, 2, 4, 2, shardK(.75, shardGain(gainAt(e.point)))); burstSparks(e.point, UP, reduced ? 4 : 8); return; }
+    if (e.kind === 'break') {
+      const g = gainAt(e.point);
+      addDebris(e.point, 2, 4, 2, shardK(.75, shardGain(gainAt(e.point)))); burstSparks(e.point, UP, reduced ? 4 : 8);
+      spawnPuff(addP, t, e.point, 0, .28, .45 * g, 1.05 * g, 1, FX.pop, FX.blaze, .8, CURVE_HOLD);
+      return;
+    }
     if (e.kind === 'burst') {
       const c = e.point, g = gainAt(c), sg = shardGain(g);
+      const pop = popPending ? popAllowed : !reduced && flashGate(popHist, 0, t); popPending = false;
       for (let k = 0; k < 9; k++) addDebris(c, 5, 11, 4, shardK(k < 3 ? 1.15 : .65 + .25 * rng(), sg), 1);
       emberGain = 1 + (g - 1) * .8; emberUntil = t + EMBER_T;
       // An 80 ms white-hot pop (its own 3-per-second flash gate; none under reduced motion), a hot centre, a flame core that holds its
       // brightness while it grows 1.4 -> 3.4 m and cools yellow -> orange -> ember, and a wide dim glow that outlasts the flying pieces.
-      if (!reduced && flashGate(popHist, 0, t)) spawnPuff(addP, t, c, 0, .08, 5 * g, 5 * g, 1, FX.pop, FX.pop, 1, CURVE_FLAT);
+      if (pop) {
+        spawnPuff(addP, t, c, 0, .08, 5 * g, 5 * g, 1, FX.pop, FX.pop, 1, CURVE_FLAT);
+        spawnPuff(ringP, t, c, 0, .34, 1.2 * g, 7.2 * g, 1, FX.pop, FX.blaze, .7, CURVE_HOLD);
+      }
       spawnPuff(addP, t, c, 0, .3, .8 * g, 2 * g, 1, FX.pop, FX.flame, 1, CURVE_HOLD);
       spawnPuff(addP, t, c, 0, .5, 1.4 * g, 3.4 * g, 1, FX.flame, FX.blaze, 1, CURVE_HOLD);
       spawnPuff(addP, t + .1, c, 0, .7, 2.6 * g, 4.6 * g, 1, FX.blaze, FX.ember, .85, CURVE_HOLD);
@@ -87,6 +96,11 @@ function createImpactFx() {
       return;
     }
     if (!isShotKind(e.kind) || e.kind === 'miss') return;
+    if (e.kind === 'kill') {
+      const g = gainAt(e.point);
+      popAllowed = !reduced && flashGate(popHist, 0, t); popPending = true;
+      if (popAllowed) spawnPuff(addP, t, e.point, 0, .08, .5 * g, 1.8 * g, 1, FX.white, FX.pop, .9, CURVE_FLAT);
+    }
     const i = claim(pendRing), o = i * PD, f = e.from, c = e.point;
     pend[o] = reduced ? e.t : e.t + impactDelay(Math.hypot(c.x - f.x, c.y - f.y, c.z - f.z));
     pend[o + 1] = c.x; pend[o + 2] = c.y; pend[o + 3] = c.z; pend[o + 4] = e.normal.x; pend[o + 5] = e.normal.y; pend[o + 6] = e.normal.z;
@@ -124,10 +138,14 @@ function createImpactFx() {
     const f = runtime.shooter.drones;
     for (let i = 0; i < MAX_DRONES; i++) {
       if (!f.broken[i] || !droneAlive(f, i)) { smokeAt[i] = sparkAt[i] = 0; continue; }
-      const c = f.pos[i], k = f.knock[i];
+      const c = f.pos[i], k = f.knock[i], critical = f.hp[i] <= 2;
       p.x = c.x + k.x; p.y = c.y + k.y; p.z = c.z + k.z;
-      if (t >= smokeAt[i]) { spawnPuff(alphaP, t, p, 1.5, .9, .35, .9, 1, FX.smoke, FX.smoke, .5); smokeAt[i] = t + .15; }
-      if (t >= sparkAt[i]) { burstSparks(p, UP, 1); sparkAt[i] = t + .4; }
+      if (t >= smokeAt[i]) {
+        if (critical) spawnPuff(alphaP, t, p, 1.3, 1.15, .55, 1.65, 1, FX.smoke, FX.smoke, .65);
+        else spawnPuff(alphaP, t, p, 1.5, .9, .35, .95, 1, FX.smoke, FX.smoke, .45);
+        smokeAt[i] = t + (critical ? .1 : .2);
+      }
+      if (t >= sparkAt[i]) { burstSparks(p, UP, critical && !reduced ? 2 : 1); sparkAt[i] = t + (critical ? .2 : .42); }
     }
   };
   const frame = (st: RootState) => {

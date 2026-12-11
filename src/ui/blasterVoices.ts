@@ -69,5 +69,11 @@ export const VOICES: Record<Voice, Build> = {
     return tone(ctx, dest, 'sine', 750, 750, t + .15, .15, .16, .01);
   },
   break: (ctx, dest, noise, rng) => hiss(ctx, dest, noise, rng, ctx.currentTime, .12, .5, 'bandpass', 2500, 8, .001),
-  burst: (ctx, dest, noise, rng) => boom(ctx, dest, noise, rng, ctx.currentTime, 1),
+  burst(ctx, dest, noise, rng, opts) {
+    const t = ctx.currentTime, p = 2 ** (chainSemitones(opts.chain) / 12);
+    hiss(ctx, dest, noise, rng, t, .02, .35, 'highpass', 1800, .7, .001);
+    tone(ctx, dest, 'triangle', 180 * p, 95 * p, t, .26, .28, .004);
+    boom(ctx, dest, noise, rng, t, p);
+    return hiss(ctx, dest, noise, rng, t + .03, .42, .14, 'bandpass', 1200 * p, 1.5, .06);
+  },
 };

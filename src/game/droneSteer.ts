@@ -1,7 +1,52 @@
-import type { ShooterState, Vec3 } from './combat';
+import { DRONE_RADIUS, PHASE, droneAlive, type DroneField, type ShooterState, type Vec3 } from './combat';
 import { settleAngle } from './presentation';
 import { DRONE } from './droneDodge';
-// Steering limits for the drone brain (drones.ts): how fast an eye may turn and how hard a followed drone may accelerate.
+// Steering, alert selection and avoidance helpers for the drone brain (drones.ts). Pure and allocation-free per frame.
+const ALERT_SWAP_MARGIN = 15, SEP_RADIUS = 3.2, SEP_GAIN = .65;
+const probe: Vec3 = { x: 0, y: 0, z: 0 }, cand: Vec3 = { x: 0, y: 0, z: 0 };
+const dist = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+/** Clears a stale dodger index if that drone is no longer in telegraph, dodge or punish. */
+export function reconcileDodger(f: DroneField, dodger: number) {
+  return dodger >= 0 && dodger < f.count && f.phase[dodger] >= PHASE.telegraph && f.phase[dodger] <= PHASE.punish ? dodger : -1;
+}
+function promote(f: DroneField, i: number) {
+  const p = f.pos[i];
+  f.phase[i] = PHASE.alert; f.phaseT[i] = 0; f.unseenT[i] = 0;
+  f.anchor[i].x = f.home[i].x = p.x; f.anchor[i].y = f.home[i].y = p.y; f.anchor[i].z = f.home[i].z = p.z;
+}
+export function countAlert(f: DroneField) {
+  let n = 0;
+  for (let i = 0; i < f.count; i++) if (f.phase[i] >= PHASE.alert && f.phase[i] <= PHASE.punish) n++;
+  return n;
+}
+export function alertOnHit(f: DroneField, i: number) {
+  if (f.hp[i] > 0 && f.phase[i] === PHASE.patrol && countAlert(f) < DRONE.maxAlert) promote(f, i);
+}
+/** Fills alert slots with the nearest visible patrol drones and swaps in much nearer threats without displacing dodging drones. */
+export function syncAlerts(f: DroneField, player: Vec3) {
+  let alert = countAlert(f);
+  for (let step = 0; step < DRONE.maxAlert; step++) {
+    let best = -1, bestD: number = DRONE.alertRange;
+    for (let i = 0; i < f.count; i++) {
+      if (f.phase[i] !== PHASE.patrol || !f.los[i]) continue;
+      const d = dist(f.pos[i], player);
+      if (d <= bestD && (best < 0 || d < bestD)) { best = i; bestD = d; }
+    }
+    if (best < 0) return;
+    if (alert < DRONE.maxAlert) { promote(f, best); alert++; continue; }
+    let worst = -1, worstD = -1;
+    for (let i = 0; i < f.count; i++) {
+      if (f.phase[i] !== PHASE.alert) continue;
+      const d = dist(f.pos[i], player);
+      if (d > worstD) { worst = i; worstD = d; }
+    }
+    if (worst < 0 || bestD + ALERT_SWAP_MARGIN >= worstD) return;
+    f.phase[worst] = PHASE.patrol; f.phaseT[worst] = 0; f.dwell[worst] = 0; f.unseenT[worst] = 0;
+    promote(f, best);
+  }
+}
+
 export function face(s: ShooterState, i: number, x: number, y: number, z: number, dt: number) {
   const f = s.drones, h = Math.hypot(x, z);
   if (h + Math.abs(y) < 1e-6) return;
@@ -18,16 +63,52 @@ export function limitAccel(prev: Vec3, p: Vec3, qx: number, qy: number, qz: numb
   p.x = qx + (prev.x + dx * k) * dt; p.y = qy + (prev.y + dy * k) * dt; p.z = qz + (prev.z + dz * k) * dt;
 }
 
+function pathClear(p: Vec3, to: Vec3, clear: (a: Vec3, b: Vec3) => boolean) {
+  const dx = to.x - p.x, dy = to.y - p.y, dz = to.z - p.z, d = Math.hypot(dx, dy, dz);
+  if (d <= 1e-6) return true;
+  const s = (d + DRONE_RADIUS + .7) / d;
+  probe.x = p.x + dx * s; probe.y = p.y + dy * s; probe.z = p.z + dz * s;
+  return clear(p, probe);
+}
+
 /**
- * Pushes goal away from whatever the drone must clear: the hero, or the chase camera 1.5 m behind it (the nearer of the two). The push starts
- * at DRONE.avoid plus DRONE.avoidLead seconds of the camera's speed, so a fast fly-through is met earlier. `near` is the staggered PUNISH
- * drone: a fixed target, so it keeps the old hero-only 4 m reach at full gain (the camera is not its concern for the .7 s it holds).
+ * Pushes goal away from whatever the drone must clear: the hero, or the chase camera 1.5 m behind it (the nearer of the two).
+ * When clear is supplied and the radial push hits solid ruins, deflects sideways or upward instead of clipping into geometry.
  */
-export function avoid(goal: Vec3, p: Vec3, player: Vec3, camera: Vec3, speed: number, near: boolean) {
+export function avoid(goal: Vec3, p: Vec3, player: Vec3, camera: Vec3, speed: number, near: boolean, clear?: (a: Vec3, b: Vec3) => boolean) {
   const toPlayer = Math.hypot(p.x - player.x, p.y - player.y, p.z - player.z), toCamera = Math.hypot(p.x - camera.x, p.y - camera.y, p.z - camera.z);
   const viaCamera = !near && toCamera - 1.5 < toPlayer, from = viaCamera ? camera : player, d = viaCamera ? toCamera : toPlayer, reach = viaCamera ? d - 1.5 : d;
   const radius = near ? DRONE.avoidNear : DRONE.avoid + DRONE.avoidLead * speed;
   if (reach >= radius || d <= 1e-6) return;
-  const push = (near ? 1 : DRONE.avoidGain) * (radius - reach) / d;
-  goal.x += (p.x - from.x) * push; goal.y += (p.y - from.y) * push; goal.z += (p.z - from.z) * push;
+  const gx = goal.x, gy = goal.y, gz = goal.z, push = (near ? 1 : DRONE.avoidGain) * (radius - reach) / d;
+  const ox = (p.x - from.x) * push, oy = (p.y - from.y) * push, oz = (p.z - from.z) * push;
+  goal.x = gx + ox; goal.y = gy + oy; goal.z = gz + oz;
+  if (near || !clear || pathClear(p, goal, clear)) return;
+  const upY = gy + Math.max(0, oy);
+  goal.x = gx - oz; goal.y = upY; goal.z = gz + ox;
+  if (pathClear(p, goal, clear)) return;
+  goal.x = gx + oz; goal.y = upY; goal.z = gz - ox;
+  if (pathClear(p, goal, clear)) return;
+  goal.x = gx; goal.y = gy + Math.hypot(ox, oy, oz); goal.z = gz;
+  if (pathClear(p, goal, clear)) return;
+  goal.x = p.x; goal.y = p.y + 2; goal.z = p.z;
+  if (pathClear(p, goal, clear)) return;
+  goal.x = p.x; goal.y = p.y; goal.z = p.z;
+}
+
+/** Soft peer separation so live quad-rotor drones keep shroud clearance without pushing into solid ruins. */
+export function separate(goal: Vec3, f: DroneField, i: number, clear?: (a: Vec3, b: Vec3) => boolean) {
+  const p = f.pos[i];
+  let sx = 0, sy = 0, sz = 0;
+  for (let j = 0; j < f.count; j++) {
+    if (j === i || !droneAlive(f, j) || f.phase[j] === PHASE.arriving) continue;
+    const pj = f.pos[j], dx = p.x - pj.x, dy = p.y - pj.y, dz = p.z - pj.z, d = Math.hypot(dx, dy, dz);
+    if (d >= SEP_RADIUS) continue;
+    if (d <= 1e-6) { sx += (i < j ? -1 : 1) * SEP_RADIUS * SEP_GAIN; continue; }
+    const w = (SEP_RADIUS - d) * SEP_GAIN / d;
+    sx += dx * w; sy += dy * w * .5; sz += dz * w;
+  }
+  if (sx === 0 && sy === 0 && sz === 0) return;
+  cand.x = goal.x + sx; cand.y = goal.y + sy; cand.z = goal.z + sz;
+  if (!clear || pathClear(p, cand, clear)) { goal.x = cand.x; goal.y = cand.y; goal.z = cand.z; }
 }

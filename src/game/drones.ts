@@ -1,6 +1,6 @@
 import { DRONE_HP, DRONE_RADIUS, EYE_RADIUS, MAX_DRONES, PHASE, SNAP, droneAlive, eyeCenter, flashGate, mulberry32, pushEvent,
   springStep, type LookSource, type ShooterState, type Vec3 } from './combat';
-import { avoid, face, limitAccel } from './droneSteer';
+import { alertOnHit, avoid, face, limitAccel, reconcileDodger, separate, syncAlerts } from './droneSteer';
 import { START } from './motion';
 import { PATROLS, flyInStart, patrolPosition } from './dronePatrols';
 import { DRONE, advanceDodge, dodgeDwell, ease, lean, startTelegraph } from './droneDodge';
@@ -71,25 +71,20 @@ export function advanceDrones(s: ShooterState, sim: DroneSim, ctx: DroneContext,
   sim.time += dt;
   // The chase camera's speed (capped at 40 m/s; 0 on the first frame or a teleport), so a fast fly-through is avoided earlier.
   sim.camSpeed = sim.camSet && dt > 0 ? Math.min(40, dist(ctx.camera, sim.cam) / dt) : 0; copy(sim.cam, ctx.camera); sim.camSet = true;
-  let alert = 0;
-  for (let i = 0; i < f.count; i++) if (f.phase[i] >= PHASE.alert && f.phase[i] <= PHASE.punish) alert++;
+  for (let i = 0; i < f.count; i++) {
+    const ph = f.phase[i];
+    if (ph === PHASE.dying || ph === PHASE.dead) f.los[i] = 0;
+    else if ((f.losT[i] -= dt) <= 0) { f.losT[i] += DRONE.losInterval; f.los[i] = dist(ctx.camera, f.pos[i]) <= DRONE.loseRange && clear(ctx.camera, f.pos[i]) ? 1 : 0; }
+  }
+  sim.dodger = reconcileDodger(f, sim.dodger); syncAlerts(f, ctx.player);
   for (let i = 0; i < f.count; i++) {
     const p = f.pos[i], pat = PATROLS[f.patrol[i]], ph = f.phase[i];
     f.phaseT[i] += dt;
     timers(s, i, dt, ph === PHASE.dying && !ctx.reduced);
-    if (ph === PHASE.dying || ph === PHASE.dead) f.los[i] = 0;
-    else if ((f.losT[i] -= dt) <= 0) {
-      f.losT[i] += DRONE.losInterval;
-      f.los[i] = dist(ctx.camera, p) <= DRONE.loseRange && clear(ctx.camera, p) ? 1 : 0;
-    }
     const toPlayer = dist(p, ctx.player); let follow = false, eyeOnPlayer = false;
     if (ph === PHASE.patrol) {
       f.patrolT[i] = (f.patrolT[i] + dt) % period(f.patrol[i]);
       patrolPosition(pat, f.patrolT[i], goal); follow = true;
-      if (toPlayer <= DRONE.alertRange && f.los[i] && alert < DRONE.maxAlert) {
-        // The orbit is centred where the drone noticed the player: on its cleared path, never at the Lissajous centre.
-        f.phase[i] = PHASE.alert; f.phaseT[i] = 0; f.unseenT[i] = 0; copy(f.anchor[i], p); copy(f.home[i], p); alert++;
-      }
     } else if (ph === PHASE.alert) {
       const h = f.home[i], an = f.anchor[i], k = 1 - Math.min(1, dist(h, an) / DRONE.dodgeDist);
       const th = sim.time * DRONE.orbitSpeed / DRONE.orbitR + i * 1.3;
@@ -99,7 +94,7 @@ export function advanceDrones(s: ShooterState, sim: DroneSim, ctx: DroneContext,
       f.unseenT[i] = f.los[i] ? 0 : f.unseenT[i] + dt;
       follow = eyeOnPlayer = true;
       if (toPlayer > DRONE.loseRange || f.unseenT[i] > DRONE.loseAfter) {
-        f.phase[i] = PHASE.patrol; f.phaseT[i] = 0; f.dwell[i] = 0; f.unseenT[i] = 0; alert--;
+        f.phase[i] = PHASE.patrol; f.phaseT[i] = 0; f.dwell[i] = 0; f.unseenT[i] = 0;
       } else {
         perceive(s, ctx, i, dt);
         if (f.dwell[i] >= dodgeDwell(ctx) && f.cooldown[i] <= 0 && sim.dodger < 0 && !(i === 0 && ctx.tutorialLocked)) {
@@ -124,7 +119,8 @@ export function advanceDrones(s: ShooterState, sim: DroneSim, ctx: DroneContext,
       if (u >= 1) { copy(p, b); f.phase[i] = PHASE.patrol; f.phaseT[i] = 0; f.patrolT[i] = (f.patrolT[i] + sim.flyDur[i]) % period(f.patrol[i]); }
     }
     if (follow) {
-      avoid(goal, p, ctx.player, ctx.camera, sim.camSpeed, ph === PHASE.punish);
+      avoid(goal, p, ctx.player, ctx.camera, sim.camSpeed, ph === PHASE.punish, clear);
+      if (ph !== PHASE.punish) separate(goal, f, i, clear);
       const qx = p.x, qy = p.y, qz = p.z;
       p.x = ease(p.x, goal.x, DRONE.followRate, dt); p.y = ease(p.y, goal.y, DRONE.followRate, dt); p.z = ease(p.z, goal.z, DRONE.followRate, dt);
       if (dt > 0) limitAccel(sim.vel[i], p, qx, qy, qz, dt);
@@ -151,7 +147,7 @@ function respawn(s: ShooterState, sim: DroneSim, ctx: DroneContext, i: number, c
   if (k === 8) flyInStart(end, ctx.player, 0, start);
   const v = sim.vel[i]; v.x = v.y = v.z = 0; copy(f.pos[i], start); copy(sim.prev[i], start);
   zero(f.knock[i]); zero(f.knockV[i]); f.wobble[i] = f.wobbleV[i] = 0;
-  f.hp[i] = DRONE_HP; f.broken[i] = 0; f.flash[i] = f.tint[i] = 0; f.dwell[i] = 0; f.unseenT[i] = 0; f.tiltX[i] = f.tiltZ[i] = 0;
+  f.hp[i] = DRONE_HP; f.broken[i] = 0; f.los[i] = 0; f.flash[i] = f.tint[i] = 0; f.dwell[i] = 0; f.unseenT[i] = 0; f.tiltX[i] = f.tiltZ[i] = 0;
   f.phase[i] = PHASE.arriving; f.phaseT[i] = 0;
   pushEvent(s, 'arrive', start, end, null, i);
 }
@@ -174,6 +170,7 @@ export function damageDrone(s: ShooterState, sim: DroneSim, i: number, weak: boo
     if (sim.dodger === i) sim.dodger = -1;
     return 'kill';
   }
+  alertOnHit(f, i);
   // A weakpoint hit during the telegraph staggers the drone: no dodge, straight to PUNISH.
   if (weak && f.phase[i] === PHASE.telegraph) { f.phase[i] = PHASE.punish; f.phaseT[i] = 0; sim.dodger = -1; }
   return weak ? 'weak' : 'hit';

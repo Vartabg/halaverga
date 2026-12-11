@@ -46,7 +46,7 @@ function voice(e: ShotEvent) {
   if (!voiceSink || !voiceState || (e.kind !== 'telegraph' && e.kind !== 'arrive' && e.kind !== 'break' && e.kind !== 'burst')) return;
   const a = voiceState.aim, x = e.from.x - a.origin.x, y = e.from.y - a.origin.y, z = e.from.z - a.origin.z, d = Math.hypot(x, y, z);
   const pan = d > 1e-6 ? clamp((x * a.right.x + y * a.right.y + z * a.right.z) / d, -1, 1) : 0;
-  voiceSink(e.kind, pan, clamp(1 - d / 120, .15, 1), 0);
+  voiceSink(e.kind, pan, clamp(1 - d / 120, .15, 1), e.kind === 'burst' ? voiceState.stats.chain : 0);
 }
 
 /** Crosshair point for the suit IK and the HUD: the world, water or a drone along the camera ray (the Gesture Lab's aimed ray while
