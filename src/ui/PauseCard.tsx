@@ -6,7 +6,10 @@ import { computeLayout } from '@/game/touchLayout';
 import { headerBand, readInsets, viewportBox } from './touchInsets';
 import { isStandalone, keepPlaying, leaveGame, releaseWakeLock } from './playSession';
 import LazyControls from './LazyControls';
+import dynamic from 'next/dynamic';
+import Boundary from './Boundary';
 import styles from './Experience.module.css';
+const CanalMenu = dynamic(() => import('./CanalMenu'), { ssr: false });
 type Props = { ready: boolean; onEnter: () => void };
 // Would the touch cluster fit this screen? The same pure layout the controls use, from the visual viewport and the safe areas.
 function crampedNow(probe: HTMLElement | null): boolean {
@@ -68,6 +71,7 @@ export default function PauseCard({ ready, onEnter }: Props) {
       <button className={styles.secondary} data-quit="" onClick={quitToTitle}>Quit to title</button>
     </div>
     <LazyControls name="control-pause" />
+    {shooter && <Boundary fallback={null} onError={() => {}}><CanalMenu ready={ready} onEnter={onEnter} /></Boundary>}
     <p className={styles.portraitLine}>Best played sideways.</p>
     {tip && !tipSeen && <div className={styles.homeTip}><p>Tip: Share › Add to Home Screen for full screen.</p><button className={styles.secondary} onClick={gotIt}>Got it</button></div>}
   </section>;

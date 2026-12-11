@@ -12,6 +12,8 @@ import { shotDirOf } from '@/game/gesture/aimedShot';
 import { MARKER_T, chainLabel, crossScale, crosshairRadius, heatColor, markerState, pipAngle, ventState, type Marker, type MarkerKind } from './hudTimeline';
 import ControlsHint from './ControlsHint';
 import styles from './ShooterHud.module.css';
+import Boundary from './Boundary';
+import CanalHud from './CanalHud';
 // Per-frame values go straight from runtime.shooter to element styles through refs: no React state per frame and no render
 // invalidation. The only state is the kill announcement, in a live region kept outside the aria-hidden visual root.
 const C = 2 * Math.PI * 22, ARC = C * .75, TELEGRAPH_T = .35, SAY_MS = 2000;
@@ -153,5 +155,6 @@ export default function ShooterHud() {
     {/* Outside the crosshair box. */}
     {/* The standard controls' lessons; a Gesture Lab scheme has its own ghost guide. */}
     {lab === 'standard' && <ControlsHint coarse={coarse} />}
+    <Boundary fallback={null} onError={() => {}}><CanalHud /></Boundary>
   </>;
 }

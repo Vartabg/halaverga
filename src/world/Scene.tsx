@@ -17,6 +17,7 @@ import Shooter from '@/game/Shooter';
 import { shooterFault } from '@/game/shooterFault';
 import Boundary from '@/ui/Boundary';
 import Drones from './Drones';
+import CanalCourse, { cancelCourse } from './CanalCourse';
 import ShotFx from './ShotFx';
 import ImpactFx from './ImpactFx';
 import ArmCannon from './ArmCannon';
@@ -67,6 +68,7 @@ function LabLayer() {
 }
 export default function Scene({ onLoss }: { onLoss: () => void }) {
   const paused = useGame(s => s.paused), quality = useGame(s => s.quality);
+  const course = useGame(s => s.started && s.shooter);
   return <Canvas aria-label="Three-dimensional flooded city. Text description and keyboard controls are available in the field guide."
     role="img" frameloop="demand" dpr={quality === 'high' ? [1, 1.5] : 1} shadows={quality === 'high' ? 'percentage' : false}
     camera={{ position: [0, 24, 72], fov: 65, near: .1, far: 650 }}
@@ -83,6 +85,7 @@ export default function Scene({ onLoss }: { onLoss: () => void }) {
       <Physics paused={paused} timeStep={1 / 60} updatePriority={-50} gravity={[0, -22, 0]}>
         <City /><RuinField /><DistrictBoundary /><Player /><FlightPresentation /><Suit /><CameraRig />
         <ShooterLayer /><LabLayer />
+        {course && <Boundary fallback={null} onError={cancelCourse}><CanalCourse /></Boundary>}
       </Physics>
     </Suspense>
   </Canvas>;

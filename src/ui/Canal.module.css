@@ -1,0 +1,73 @@
+.strip {
+  position: absolute;
+  top: calc(max(28px, env(safe-area-inset-top)) + 56px + var(--lab-row, 0px) + var(--shift, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 8px 13px;
+  background: #131410ed;
+  color: #faf6e9;
+  border-left: 3px solid var(--lime);
+  pointer-events: none;
+  z-index: 2;
+  font: 13px/1.3 system-ui, sans-serif;
+}
+.strip[data-lesson=true] { --shift: 38px }
+.strip[data-busy=true] { --shift: 76px }
+.strip svg { flex: none; color: #ffbf56 }
+.strip strong, .menu strong { font-weight: 600; display: block }
+.strip span, .menu span {
+  display: block;
+  color: #ffc46b;
+  text-transform: uppercase;
+  font: 600 10px/1.4 var(--font-mono), monospace;
+  letter-spacing: .08em;
+}
+.numbers { text-align: right; border-left: 1px solid #756649; padding-left: 12px }
+.numbers time { font: bold 14px/1.2 var(--font-mono), monospace }
+.numbers span { letter-spacing: 0; white-space: nowrap }
+.menu {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.menu button {
+  background: #26241d;
+  color: #ffd18b;
+  font: 600 13px/1.25 system-ui, sans-serif;
+  min-height: 44px;
+  border: 1px solid #b18341;
+  padding: 6px 12px;
+}
+.menu button:hover { background: #423723 }
+.menu button:focus-visible { outline: 3px solid currentColor; outline-offset: 2px }
+@media (max-width:600px), (max-height:550px) {
+  .strip { font-size: 12px; gap: 8px; padding: 6px 9px }
+  .numbers { padding-left: 8px }
+  .menu span { letter-spacing: 0 }
+}
+@media (max-width:600px) {
+  .strip { top: calc(max(20px, env(safe-area-inset-top)) + 52px + var(--lab-row, 0px) + var(--shift, 0px)) }
+}
+@media (orientation:portrait) {
+  /* Leave the landing prompt and altitude visible together above the pilot. */
+  .strip[data-busy=true] { top: auto; bottom: calc(23% + 22px) }
+}
+@media (max-height:550px) and (orientation:landscape) {
+  .strip { top: calc(max(12px, env(safe-area-inset-top)) + 50px + var(--lab-row, 0px) + var(--shift, 0px)) }
+  .strip[data-busy=true] { --shift: 0px; top: auto; bottom: max(12px, env(safe-area-inset-bottom)) }
+  .menu { margin-top: 6px; padding-top: 6px }
+}
+@media (forced-colors:active) {
+  .strip, .menu button { background: Canvas; color: CanvasText; border-color: CanvasText }
+  .strip svg, .strip span, .menu span { color: CanvasText }
+}
